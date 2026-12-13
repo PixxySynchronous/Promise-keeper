@@ -6,11 +6,13 @@ import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.satyam.whatsappbot.data.ReminderDatabase
 import com.satyam.whatsappbot.data.ReminderRepository
 import com.satyam.whatsappbot.domain.CommitmentMatch
 import com.satyam.whatsappbot.domain.DefaultTimes
 import com.satyam.whatsappbot.domain.ManualReminder
 import com.satyam.whatsappbot.domain.OnDeviceSemanticClassifier
+import com.satyam.whatsappbot.domain.PlaceMatcher
 import com.satyam.whatsappbot.domain.RuleBasedCommitmentDetector
 import com.satyam.whatsappbot.domain.SelfNote
 import com.satyam.whatsappbot.domain.TimeParser
@@ -18,8 +20,10 @@ import java.time.LocalDateTime
 import java.util.concurrent.Executors
 
 /**
- * Watches WhatsApp (limited to com.whatsapp and com.whatsapp.w4b in accessibility_service_config.xml) for messages the
+ * Reads only WhatsApp (com.whatsapp and com.whatsapp.w4b in accessibility_service_config.xml), for messages the
  * user sends, and suggests a reminder when one is a promise. Nothing is logged or stored except detected reminders.
+ * Unless switched off in Settings, Android also tells it when a payment app opens, so it can switch itself off; see
+ * [PaymentApps]. Nothing in those apps is read.
  */
 class WhatsappAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
@@ -34,6 +38,7 @@ class WhatsappAccessibilityService : AccessibilityService() {
     private val fieldText = HashMap<String, String>()
     // contact + message -> when it was last processed; the same message is handled at most once per 10 minutes.
     private val recentlyProcessed = HashMap<String, Long>()
+    private var paymentApps = emptySet<String>()
     private val detector = RuleBasedCommitmentDetector()
     private val semanticClassifier by lazy { OnDeviceSemanticClassifier(this) }
     // Built per message so a changed default time applies immediately.
@@ -47,8 +52,18 @@ class WhatsappAccessibilityService : AccessibilityService() {
         reminderRepository = ReminderRepository(this)
         running = this
         AccessibilityNudge.clear(this)
+        updateWatchedApps()
+        // A good moment to pick up waiting place reminders again if the phone stopped the watcher.
+        PlaceWatcher.sync(this)
         // Loading the model takes ~15 s on a phone; do it now so the first message is not delayed.
         detectionExecutor.execute { semanticClassifier.warmUp() }
+    }
+
+    private fun updateWatchedApps() {
+        val info = serviceInfo ?: return
+        paymentApps = if (PaymentApps.isOn(this)) PaymentApps.packages(this) else emptySet()
+        info.packageNames = (WHATSAPP + paymentApps).toTypedArray()
+        serviceInfo = info
     }
 
     private fun processCapturedMessage(message: String, contact: String) {
@@ -62,21 +77,23 @@ class WhatsappAccessibilityService : AccessibilityService() {
 
     private fun detectAndSuggest(message: String, contact: String) {
         val safeContact = contact.ifBlank { "Unknown contact" }
+        val parsed = timeParser().parse(message, LocalDateTime.now())
+        val place = placeIn(message, parsed != null)
         ManualReminder.extract(message)?.let { text ->
-            val (time, repeat) = whenToRemind(text)
-            reminderRepository.insertPending(message, safeContact, ManualReminder.MATCHED_PHRASE, time, title = text, alarm = ReminderSettings.alarmByDefault(this), recurrence = repeat) { reminder ->
+            val (time, repeat) = whenToRemind(text, place)
+            reminderRepository.insertPending(message, safeContact, ManualReminder.MATCHED_PHRASE, time, title = text, alarm = ReminderSettings.alarmByDefault(this), recurrence = repeat, placeId = place) { reminder ->
                 ReminderNotifications.showConfirmation(this, reminder)
             }
             return
         }
 
-        // A note in your own chat with a time or a repeat is a reminder, whatever its wording.
+        // A note in your own chat with a time, a repeat or a saved place is a reminder, whatever its wording.
         if (SelfNote.isSelfChat(contact)) {
             val now = LocalDateTime.now()
             val parser = timeParser()
-            if (parser.parse(message, now) != null || parser.parseRecurrence(message, now) != null) {
-                val (time, repeat) = whenToRemind(message)
-                reminderRepository.insertPending(message, safeContact, SelfNote.MATCHED_PHRASE, time, alarm = ReminderSettings.alarmByDefault(this), recurrence = repeat) { reminder ->
+            if (place != 0L || parsed != null || parser.parseRecurrence(message, now) != null) {
+                val (time, repeat) = whenToRemind(message, place)
+                reminderRepository.insertPending(message, safeContact, SelfNote.MATCHED_PHRASE, time, alarm = ReminderSettings.alarmByDefault(this), recurrence = repeat, placeId = place) { reminder ->
                     ReminderNotifications.showConfirmation(this, reminder)
                 }
                 return
@@ -84,23 +101,40 @@ class WhatsappAccessibilityService : AccessibilityService() {
         }
 
         // Phrase list first; the on-device model only sees messages without a clear "not a promise" signal.
-        val match = detector.detect(message)
+        val match = detector.detect(message, atPlace = place != 0L)
             ?: semanticClassifier
-                .takeIf { !detector.rejects(message) && (detector.hasCommitmentCue(message) || timeParser().parse(message, LocalDateTime.now()) != null) }
+                .takeIf { !detector.rejects(message) && (detector.hasCommitmentCue(message) || parsed != null || place != 0L) }
                 ?.classify(message)
                 ?.takeIf { it.isCommitment }
                 ?.let { CommitmentMatch(message, "semantic AI (${"%.2f".format(it.confidence)})") }
             ?: return
-        val (time, repeat) = whenToRemind(message)
-        reminderRepository.insertPending(message, safeContact, match.matchedPhrase, time, alarm = ReminderSettings.alarmByDefault(this), recurrence = repeat) { reminder ->
+        val (time, repeat) = whenToRemind(message, place)
+        reminderRepository.insertPending(message, safeContact, match.matchedPhrase, time, alarm = ReminderSettings.alarmByDefault(this), recurrence = repeat, placeId = place) { reminder ->
             ReminderNotifications.showConfirmation(this, reminder)
         }
     }
 
-    /** The first reminder time, and the encoded repeat ("every monday", "roz subah") or empty for a one-time reminder. */
-    private fun whenToRemind(text: String): Pair<LocalDateTime, String> {
+    /**
+     * The saved place the message says the user will reach ("once I reach gym"), or 0. A message that repeats ("roz gym
+     * pahunch ke") keeps its time instead: place reminders ring once.
+     */
+    private fun placeIn(message: String, hasTime: Boolean): Long {
+        if (timeParser().parseRecurrence(message, LocalDateTime.now()) != null) return 0
+        val places = ReminderDatabase.get(this).placeDao().findAll()
+        return PlaceMatcher.find(message, places.map { it.name }, hasTime)?.let { places[it].id } ?: 0
+    }
+
+    /**
+     * The first reminder time, and the encoded repeat ("every monday", "roz subah") or empty for a one-time reminder.
+     * With a place, the time is when arrivals start to count: now, or the start of a later day the message names.
+     */
+    private fun whenToRemind(text: String, place: Long): Pair<LocalDateTime, String> {
         val now = LocalDateTime.now()
         val parser = timeParser()
+        if (place != 0L) {
+            val day = parser.parse(text, now)?.dateTime?.toLocalDate()
+            return (if (day != null && day.isAfter(now.toLocalDate())) day.atStartOfDay() else now) to ""
+        }
         val repeat = parser.parseRecurrence(text, now)
         return (repeat?.next(now) ?: parser.parseOrDefault(text, now).dateTime) to repeat?.encode().orEmpty()
     }
@@ -114,7 +148,16 @@ class WhatsappAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (event.packageName?.toString() !in setOf("com.whatsapp", "com.whatsapp.w4b")) return
+        val app = event.packageName?.toString()
+        if (app in paymentApps) {
+            // Only that it opened matters; its screen and typing are never looked at.
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                AccessibilityNudge.showOffForPayment(this)
+                disableSelf()
+            }
+            return
+        }
+        if (app !in WHATSAPP) return
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 val contact = findContact(event.source)
@@ -203,9 +246,15 @@ class WhatsappAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     companion object {
+        private val WHATSAPP = setOf("com.whatsapp", "com.whatsapp.w4b")
         private const val DUPLICATE_WINDOW_MS = 10 * 60 * 1000L
 
         @Volatile private var running: WhatsappAccessibilityService? = null
+
+        /** After the setting changes, or a new payment app may have been installed. */
+        fun refreshWatchedApps() {
+            running?.updateWatchedApps()
+        }
 
         /**
          * Really switches the service off in Android's Accessibility settings, so banking and UPI apps that refuse to

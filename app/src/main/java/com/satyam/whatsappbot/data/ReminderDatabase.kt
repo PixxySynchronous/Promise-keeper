@@ -7,9 +7,10 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ReminderEntity::class], version = 4, exportSchema = false)
+@Database(entities = [ReminderEntity::class, PlaceEntity::class], version = 5, exportSchema = false)
 abstract class ReminderDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
+    abstract fun placeDao(): PlaceDao
 
     companion object {
         @Volatile private var instance: ReminderDatabase? = null
@@ -19,7 +20,7 @@ abstract class ReminderDatabase : RoomDatabase() {
                 context.applicationContext,
                 ReminderDatabase::class.java,
                 "reminders.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
         }
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -40,6 +41,17 @@ abstract class ReminderDatabase : RoomDatabase() {
         private val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE reminders ADD COLUMN recurrence TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        // 2.0: saved places and reminders that wait for one; existing reminders stay time-based.
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE reminders ADD COLUMN placeId INTEGER NOT NULL DEFAULT 0")
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS places (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, " +
+                        "latitude REAL NOT NULL, longitude REAL NOT NULL, radiusMeters INTEGER NOT NULL)"
+                )
             }
         }
     }

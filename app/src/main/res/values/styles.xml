@@ -1,3 +1,8 @@
 <resources>
-    <style name="Theme.WhatsappBot" parent="android:style/Theme.Material.Light.NoActionBar" />
+    <style name="Theme.WhatsappBot" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/pinky</item>
+        <item name="android:windowSplashScreenBackground">@color/pinky</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+        <item name="android:colorAccent">@color/pinky</item>
+    </style>
 </resources>

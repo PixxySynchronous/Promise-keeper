@@ -15,7 +15,10 @@ data class CommitmentMatch(
 class RuleBasedCommitmentDetector(
     private val phrases: List<String> = CommitmentPhrases.all
 ) : CommitmentDetector {
-    override fun detect(message: String): CommitmentMatch? {
+    override fun detect(message: String): CommitmentMatch? = detect(message, atPlace = false)
+
+    /** [atPlace]: the message says "once I reach gym" for a saved place, which is as good as a time. */
+    fun detect(message: String, atPlace: Boolean): CommitmentMatch? {
         val normalized = normalize(message)
         val startsAsQuestionOrUncertainty = START_QUESTION_OR_UNCERTAINTY.containsMatchIn(normalized)
         if (hasClearNegativeSignal(message, normalized) || (startsAsQuestionOrUncertainty && phrases.none { normalized.contains(normalize(it)) && normalized.indexOf(normalize(it)) > 20 })) {
@@ -25,7 +28,7 @@ class RuleBasedCommitmentDetector(
         // with "-ta hu" that is usually a habit ("subah chai peeta hu"), so the present tense needs a clock time, a
         // duration or a date.
         val parsed by lazy { timeParser.parse(message, LocalDateTime.now()) }
-        val hasClockOrDate by lazy { TIME_WORD.containsMatchIn(normalized) || parsed?.usedDefault == false }
+        val hasClockOrDate by lazy { atPlace || TIME_WORD.containsMatchIn(normalized) || parsed?.usedDefault == false }
         val phrase = phrases.firstOrNull { normalized.contains(normalize(it)) }
             ?: SELF_TODO.find(normalized)?.value?.trim()
             // Hinglish uses the present for the near future: "kal karta hu", "5 baje bhejti hu".
@@ -88,7 +91,7 @@ class RuleBasedCommitmentDetector(
         HINGLISH_TODO.containsMatchIn(normalized) && !HINGLISH_TODO_NOT_MINE.containsMatchIn(normalized)
 
     private fun isPastTense(normalized: String) =
-        HINGLISH_PAST.containsMatchIn(normalized) || DEVANAGARI_PAST.any { normalized.contains(it) } ||
+        HINGLISH_PAST.containsMatchIn(normalized) || HINGLISH_STATE.containsMatchIn(normalized) || DEVANAGARI_PAST.any { normalized.contains(it) } ||
             ENGLISH_PAST.find(normalized)?.let { it.groupValues[3] !in NOT_PAST_ED } == true
 
     private fun hasFuture(normalized: String) =
@@ -102,9 +105,7 @@ class RuleBasedCommitmentDetector(
 
     // Keeps Latin letters, digits, apostrophes and Devanagari. NFC makes precomposed and decomposed forms (e.g. nukta
     // letters) compare equal; anusvara vs chandrabindu spellings are different letters, so the phrase list has both.
-    private fun normalize(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFC)
-        .lowercase()
-        .replace("’", "'")
+    private fun normalize(value: String): String = IllWord.clarify(Normalizer.normalize(value, Normalizer.Form.NFC).lowercase())
         .replace(Regex("[^a-z0-9'\\u0900-\\u097F]+"), " ")
         .replace(SPLIT_VERB_ENDING, "$1$2")
         .replace(JOINED_HELPER_VERB, "$1 $2")
@@ -126,6 +127,16 @@ class RuleBasedCommitmentDetector(
             // someone else's promise: "he will", "she said she'll send"
             Regex("^(he|she|they|you) will\\b"),
             Regex("\\b(he|she|they) (said|told|promised)\\b"),
+            // The same with any other speaker: "that guy said you're slow, I'll do it on my own". Not when the sender's own
+            // promise follows from it: "my boss said it's urgent so I'll finish it today".
+            Regex("\\b(that|the|this|a|my|some) \\w+ (said|says|goes|told me|was like)\\b(?!.*\\b(so|and|but|then) (i'll|ill|i will)\\b).*\\b(i'll|ill|i will)\\b"),
+            // An unfinished message, "cuz i'll": the rest comes in the next one.
+            Regex("\\bi'll$"),
+            // Bragging and joking, not plans: "fadd dunga", "aag laga dunga", "tujhe maar dunga". But "call maar dunga" is a promise.
+            Regex(
+                "(\\b(f+a+d+h?|ph+a+d+h?|f+o+d+h?|ph+o+d+h?|pel|aag laga|tod|chir|cheer)|(^|\\b(tujhe|tujhko|tumhe|tereko|usko|usse|sabko) )maar) " +
+                    "(dunga|dungi|doonga|doongi|denge)( (bhai|bro|yaar|yr|sabko|tujhe|aaj|exam|paper|exam mein|exam me))*$"
+            ),
             // questions and requests: "did you send it", "please send it", "when will you share"
             Regex("^(did|do|does|have|has) (you|u|he|she|they)\\b"),
             Regex("^(please|pls|plz) (send|share|forward|call|reply|confirm|do|let)\\b"),
@@ -162,7 +173,13 @@ class RuleBasedCommitmentDetector(
             "\\b(le aana|le ana|le aao|le ao|lete aana|leke aana|lekar aana|bhej dena|bhej dijiye|kar dena|kr dena|" +
                 "kar dijiye|de dena|de dijiye|bata dena|bta dena|bata do|bta do|yaad dila dena|dila dena|bhej do|bhj do|" +
                 "kar do|kr do|de do|le lo|lao|laana|bhejo|bhejna|batao|btao|karo|kro|dedo|krdo|kardo|bhejdo|" +
-                "aajao|aa jao|aaja|aa ja|aa jana|aajana|chale aao|chale aana|aao|jao|chale jao)\\b"
+                "aajao|aa jao|aaja|aa ja|aa jana|aajana|chale aao|chale aana|aao|jao|chale jao)\\b" +
+                // "6 baje uth ja", "khana kha le", "jaldi so jao": telling someone to, at the end of the message.
+                "|\\b(uth|so|baith|chala|chali|nikal|bhaag|ruk|kha|pi|padh|nahaa?|taiyar ho|ready ho) (ja|jaa|jao|jaana|le|lo|lena)( (na|bhai|yaar|yr|bro|please|pls))?$"
+        )
+        // "Ab utha hu", "ghar aaya hu", "abhi baitha hu": a state the sender is already in. "-ta hu" verbs don't match.
+        val HINGLISH_STATE = Regex(
+            "\\b(utha|uthi|jaga|jagi|soya|soyi|aaya|aya|aayi|ayi|pahuncha|pahunchi|pohcha|pohchi|baitha|baithi|khada|khadi|nikla|nikli|phasa|phasi|phansa|phansi) (hu|hoon|hun)\\b"
         )
         val COMMITMENT_CUE = Regex(
             // English: first person, future, sending. Not "let me"/"lemme": without a time it is usually about right

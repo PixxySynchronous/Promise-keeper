@@ -158,6 +158,48 @@ COMMITMENTS = {
 }
 
 NON_COMMITMENTS = {
+    # Reported from real use (December 2026): variations of messages the app wrongly flagged.
+    "reported_variations": [
+        # where the sender is or is going, with numbers that aren't a deadline
+        "I'm travelling 5 hours for a 20 min meeting", "im travelling 3hrs for one exam", "traveling 2 hrs for 5 mins of work",
+        "I'm driving 4 hours just for lunch", "i travel 2 hours daily for college", "bro im travelling 6 hours for nothing",
+        "I going to red fort", "im going to the mall", "going to qutub minar with friends", "I'm going to delhi today",
+        "i going to market", "we are going to india gate",
+        # what's happening right now
+        "I sleeping rn", "i eating rn", "im studying rn", "I dying rn", "i laughing so hard rn", "im crying rn lol",
+        # "mai" meaning "in", not "I"
+        "subah ke time mai toh bahut bheed hogi", "evening time mai toh traffic hota hai", "itne log honge toh share karna padega",
+        "raat ke time mai toh koi nahi hoga", "logon ke beech mai baith kar", "uncles ke beech mai khade hokar",
+        "class ke beech mai phone nikaal kar", "bheed ke beech mai dance kar rahe the", "party mai toh sab honge",
+        # games
+        "i play 2 win", "i play to win", "i pay to win bro", "we play to win", "pay 2 win game hai ye",
+        # telling someone to do something
+        "7 baje uth ja", "jaldi uth ja", "5 baje uth jana", "10 baje so ja", "ab so ja bhai", "subah 6 baje uth jao", "time pe aa ja",
+        "khana kha le", "8 baje tak ready ho ja",
+        # a state, not a plan
+        "abhi utha hu", "abhi uthi hu", "ab jaga hu", "abhi aaya hu", "abhi ghar pahuncha hu", "abhi baitha hu", "bas abhi soya hu",
+        "late utha hu aaj",
+        # unfinished messages, thoughts, and "ill" meaning sick
+        "cuz ill", "im ill", "I'm ill today", "mom is ill", "feeling ill since morning", "been ill for 2 days", "ill today cant come",
+        "i was ill yesterday", "sorry was ill", "ill and tired",
+        "coz im",
+        "i thought placement ho gaya", "I thought you got placed", "i thot exam khatam ho gaya", "i thought wo aa gaya", "mujhe laga placed ho gaya",
+        # Punjabi lines and lyrics
+        "mai punjabi munda", "mai jatt da putt", "mai teri fan ho gayi", "mai sher hu sher",
+    ],
+    # The reported messages themselves, except "I'll ..." ones (a promise, even as a joke) and those only a rule can tell apart.
+    "reported": [
+        "Mai giddar saan kudike",
+        "I'm traveling 6hrs for 10 minutes",
+        "Acha morning time mai toh bhot honge log toh sharing",
+        "I pay 2 win",
+        "6 baje uth ja",
+        "Ab utha hu",
+        "I farting rn",
+        "Aunties ke beech mai chair utha kar",
+        "I going to humayu tomb",
+        "I thot placed hogaaya",
+    ],
     "questions_and_requests": [
         "can you send it?", "will you share it?", "send me the file", "share this with me", "did you send it",
         "please send this now", "what time will you share it", "can someone send the report", "please remind me",

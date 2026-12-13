@@ -14,9 +14,11 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.satyam.whatsappbot.data.ReminderDatabase
 import com.satyam.whatsappbot.data.ReminderEntity
 import com.satyam.whatsappbot.domain.ManualReminder
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -31,7 +33,11 @@ object ReminderNotifications {
     const val ACTION_FIRE = "com.satyam.whatsappbot.action.FIRE"
     const val ACTION_DONE = "com.satyam.whatsappbot.action.DONE"
     const val ACTION_SNOOZE = "com.satyam.whatsappbot.action.SNOOZE"
+    const val ACTION_IN_AN_HOUR = "com.satyam.whatsappbot.action.IN_AN_HOUR"
+    const val ACTION_NEXT_VISIT = "com.satyam.whatsappbot.action.NEXT_VISIT"
     const val EXTRA_REMINDER_ID = "reminder_id"
+    /** The place whose arrival set the alarm off, if any. */
+    const val EXTRA_ARRIVED_AT = "arrived_at"
     const val CHANNEL_CONFIRMATION = "commitment_confirmation"
     const val CHANNEL_REMINDER = "reminder"
     // Channel sound can't change after creation, hence a separate channel for alarms.
@@ -68,10 +74,21 @@ object ReminderNotifications {
         createChannels(context)
         val manual = reminder.matchedPhrase == ManualReminder.MATCHED_PHRASE
         // The title is the message itself, or for keyword reminders the text after "reminder".
-        val whenText = reminder.repeat?.describe()?.replaceFirstChar { it.lowercase() } ?: formatTime(reminder.reminderAtEpochMillis)
-        val text = "Remind you $whenText: ${reminder.title}${reminder.toContact}?"
+        val place = placeName(context, reminder)
+        val whenText = place?.let {
+            // "Kal office pahunch ke": arrivals count from that day.
+            val start = Instant.ofEpochMilli(reminder.reminderAtEpochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+            val from = when {
+                !start.isAfter(LocalDate.now()) -> ""
+                start == LocalDate.now().plusDays(1) -> " from tomorrow"
+                else -> " from " + DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()).format(start)
+            }
+            "at $it$from"
+        } ?: reminder.repeat?.describe()?.replaceFirstChar { it.lowercase() } ?: shortTime(reminder.reminderAtEpochMillis)
+        val text = reminder.title + reminder.toContact
         val builder = NotificationCompat.Builder(context, CHANNEL_CONFIRMATION)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setSmallIcon(R.drawable.ic_stat_pk)
+            .setColor(0xFFD61C74.toInt())
             .setAutoCancel(false)
             .setOnlyAlertOnce(true)
         if (askWhy) {
@@ -83,7 +100,7 @@ object ReminderNotifications {
                 .addAction(action(context, ACTION_IGNORE, reminder.id, "No reminder needed"))
                 .addAction(action(context, ACTION_BACK, reminder.id, "Back"))
         } else {
-            builder.setContentTitle("Reminder suggestion")
+            builder.setContentTitle("Remind you $whenText?")
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .addAction(action(context, ACTION_SET, reminder.id, "Set"))
@@ -93,12 +110,50 @@ object ReminderNotifications {
         NotificationManagerCompat.from(context).notify(confirmationNotificationId(reminder.id), builder.build())
     }
 
-    fun showReminder(context: Context, reminder: ReminderEntity) {
+    private fun body(reminder: ReminderEntity, arrivedAt: String?) =
+        (if (arrivedAt == null) "" else "You're at $arrivedAt. ") + reminder.message + reminder.toContact
+
+    /** "today at 5 PM", "tomorrow at 10:30 AM", "Mon 21 Dec, 10 AM": short enough for the heading of a closed notification. */
+    private fun shortTime(epochMillis: Long): String {
+        val time = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDateTime()
+        val today = LocalDate.now()
+        val clock = DateTimeFormatter.ofPattern(if (time.minute == 0) "h a" else "h:mm a", Locale.getDefault()).format(time)
+        return when {
+            time.toLocalDate() == today -> "today at $clock"
+            time.toLocalDate() == today.plusDays(1) -> "tomorrow at $clock"
+            else -> DateTimeFormatter.ofPattern(if (time.year == today.year) "EEE d MMM" else "d MMM yyyy", Locale.getDefault()).format(time) + ", $clock"
+        }
+    }
+
+    /** Right after setting "once I reach home" while already home: wait for the next visit, or use a time instead? */
+    fun askAlreadyThere(context: Context, reminder: ReminderEntity, place: String) {
         createChannels(context)
-        if (reminder.alarm) return showAlarm(context, reminder)
-        val body = reminder.message + reminder.toContact
+        val text = "${reminder.title}${reminder.toContact}\nRemind you in an hour, or on your next visit? Skip removes the reminder."
+        val notification = NotificationCompat.Builder(context, CHANNEL_CONFIRMATION)
+            .setSmallIcon(R.drawable.ic_stat_pk)
+            .setColor(0xFFD61C74.toInt())
+            .setContentTitle("You're already at $place")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .addAction(action(context, ACTION_IN_AN_HOUR, reminder.id, "In 1 hour"))
+            .addAction(action(context, ACTION_NEXT_VISIT, reminder.id, "Next visit"))
+            .addAction(action(context, ACTION_IGNORE, reminder.id, "Skip"))
+            .build()
+        NotificationManagerCompat.from(context).notify(confirmationNotificationId(reminder.id), notification)
+    }
+
+    /** Reads the database, so call off the main thread, like everything that shows a suggestion. */
+    private fun placeName(context: Context, reminder: ReminderEntity): String? =
+        if (reminder.placeId == 0L) null else ReminderDatabase.get(context).placeDao().findAll().firstOrNull { it.id == reminder.placeId }?.name
+
+    /** [arrivedAt]: the saved place the user just reached, when that is what set it off. */
+    fun showReminder(context: Context, reminder: ReminderEntity, arrivedAt: String? = null) {
+        createChannels(context)
+        if (reminder.alarm) return showAlarm(context, reminder, arrivedAt)
+        val body = body(reminder, arrivedAt)
         val notification = NotificationCompat.Builder(context, CHANNEL_REMINDER)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setSmallIcon(R.drawable.ic_stat_pk)
+            .setColor(0xFFD61C74.toInt())
             .setContentTitle(reminder.title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -113,18 +168,19 @@ object ReminderNotifications {
      * Rings like an alarm clock: alarm sound at alarm volume, repeating (FLAG_INSISTENT) until Stop or Snooze, for at
      * most 10 minutes. On a locked phone the full-screen intent opens [AlarmActivity]; otherwise it shows as a heads-up.
      */
-    private fun showAlarm(context: Context, reminder: ReminderEntity) {
+    private fun showAlarm(context: Context, reminder: ReminderEntity, arrivedAt: String?) {
         val fullScreen = PendingIntent.getActivity(
             context,
             alarmRequestCode(reminder.id) + 1,
-            Intent(context, AlarmActivity::class.java).putExtra(EXTRA_REMINDER_ID, reminder.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(context, AlarmActivity::class.java).putExtra(EXTRA_REMINDER_ID, reminder.id).putExtra(EXTRA_ARRIVED_AT, arrivedAt).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             pendingFlags()
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ALARM)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_stat_pk)
+            .setColor(0xFFD61C74.toInt())
             .setContentTitle(reminder.title)
-            .setContentText(reminder.message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(reminder.message + reminder.toContact))
+            .setContentText(body(reminder, arrivedAt))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body(reminder, arrivedAt)))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setFullScreenIntent(fullScreen, true)
@@ -206,6 +262,4 @@ object ReminderNotifications {
 
     private fun pendingFlags() = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
-    private fun formatTime(epochMillis: Long): String = DateTimeFormatter.ofPattern("EEE, d MMM 'at' h:mm a", Locale.getDefault())
-        .format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
 }

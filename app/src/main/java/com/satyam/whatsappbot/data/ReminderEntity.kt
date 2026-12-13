@@ -20,7 +20,12 @@ data class ReminderEntity(
     /** Ring as an alarm (loud, repeating, full screen) instead of a normal notification. */
     @ColumnInfo(defaultValue = "0") val alarm: Boolean = false,
     /** [Recurrence.encode] for a repeating reminder, empty for a one-time one. */
-    @ColumnInfo(defaultValue = "") val recurrence: String = ""
+    @ColumnInfo(defaultValue = "") val recurrence: String = "",
+    /**
+     * The saved place ([PlaceEntity.id]) whose arrival triggers this reminder, or 0 for a time. While it waits for the
+     * place, [reminderAtEpochMillis] is the earliest moment an arrival counts ("kal office pahunch ke").
+     */
+    @ColumnInfo(defaultValue = "0") val placeId: Long = 0
 ) {
     val repeat: Recurrence? get() = Recurrence.decode(recurrence)
 
@@ -37,6 +42,8 @@ data class ReminderEntity(
         const val STATUS_FALSE_ALARM = "FALSE_ALARM"
         /** A repeating reminder switched off: kept, but nothing is scheduled. */
         const val STATUS_PAUSED = "PAUSED"
+        /** Set, and waiting for the user to reach [placeId]. */
+        const val STATUS_WAITING_FOR_PLACE = "WAITING_FOR_PLACE"
         /** matchedPhrase for reminders made with the app's New reminder button. */
         const val MADE_IN_APP = "made in app"
     }

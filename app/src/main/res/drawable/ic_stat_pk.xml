@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Small notification icon: Android uses only its shape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:translateX="12.0" android:translateY="12.0" android:scaleX="0.094" android:scaleY="0.094" android:rotation="-14">
+    <group android:translateX="-121" android:translateY="-170">
+        <path android:pathData="M150,72V100" android:strokeColor="#FFFFFFFF" android:strokeWidth="26" android:strokeLineCap="round" />
+        <path android:pathData="M150,90V128a28,28 0 0 1 -28,28H109" android:strokeColor="#FFFFFFFF" android:strokeWidth="26" android:strokeLineCap="butt" />
+        <path android:pathData="M90,268V220" android:strokeColor="#FFFFFFFF" android:strokeWidth="26" android:strokeLineCap="round" />
+        <path android:pathData="M90,240V112a28,28 0 0 1 28,-28H131" android:strokeColor="#FFFFFFFF" android:strokeWidth="26" android:strokeLineCap="butt" />
+        <path android:pathData="M90,238L152,196" android:strokeColor="#FFFFFFFF" android:strokeWidth="26" android:strokeLineCap="round" />
+        <path android:pathData="M118,227L152,268" android:strokeColor="#FFFFFFFF" android:strokeWidth="26" android:strokeLineCap="round" />
+    </group>
+    </group>
+</vector>

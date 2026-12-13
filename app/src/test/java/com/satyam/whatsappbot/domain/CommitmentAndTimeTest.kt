@@ -3,8 +3,10 @@ package com.satyam.whatsappbot.domain
 import java.time.LocalDateTime
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -362,5 +364,31 @@ class CommitmentAndTimeTest {
         listOf("har somvar mandir jaunga", "every monday call karunga", "har mahine rent bhejunga", "roz subah 7 baje walk karunga")
             .forEach { assertNotNull("Expected match: $it", detector.detect(it)) }
         listOf("main roz gym jaata hu", "har din chai peeta hu").forEach { assertNull("Expected no match: $it", detector.detect(it)) }
+    }
+
+    @Test
+    fun illMeansSickOrIWill() {
+        mapOf(
+            "cuz ill" to "cuz sick", "im ill" to "im sick", "i'm really ill" to "i'm sick", "mom is ill today" to "mom is sick today",
+            "ill today so cant come" to "sick today so cant come", "feeling ill" to "feeling sick", "ill and tired" to "sick and tired",
+            "ill send it" to "i'll send it", "ok ill do it" to "ok i'll do it", "so ill call you tomorrow" to "so i'll call you tomorrow",
+            "im busy ill call later" to "im busy i'll call later", "got it ill check" to "got it i'll check", "ill now leave" to "i'll now leave",
+            "i’ll come" to "i'll come", "still will bill" to "still will bill"
+        ).forEach { (message, expected) -> assertEquals(expected, IllWord.clarify(message)) }
+        listOf("Cuz ill", "Ill since morning, will be fine", "im ill").forEach { assertNull(it, detector.detect(it)) }
+        listOf("ill send it", "Ill do it tomorrow", "im ill today, ill send it tomorrow").forEach { assertNotNull(it, detector.detect(it)) }
+    }
+
+    @Test
+    fun reportedFalseAlarmsDecember2026() {
+        val detector = RuleBasedCommitmentDetector()
+        listOf(
+            "Fadd dunga", "phaad dunga bhai", "faad dunga", "aag laga dunga", "tujhe maar dunga", "6 baje uth ja", "khana kha le", "Ab utha hu", "abhi aaya hu",
+            "Na i was idle in the car so that guy said you slow af I'll do it on my own and left me"
+        ).forEach { assertTrue(it, detector.detect(it) == null && detector.rejects(it)) }
+        listOf(
+            "call maar dunga", "kal message maar dunga", "subah 6 baje uth jaunga", "kal bhej dunga", "my boss said it's urgent so I'll finish it today",
+            "ghar aaya hu, kal bhej dunga"
+        ).forEach { assertFalse(it, detector.rejects(it)) }
     }
 }

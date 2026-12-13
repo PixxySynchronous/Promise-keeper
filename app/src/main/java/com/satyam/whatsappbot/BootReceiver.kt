@@ -7,6 +7,9 @@ import com.satyam.whatsappbot.data.ReminderRepository
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        // A restart or an app update stops the place watcher.
+        PlaceWatcher.sync(context)
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         // Android clears alarms on restart.
         AccessibilityNudge.schedule(context)

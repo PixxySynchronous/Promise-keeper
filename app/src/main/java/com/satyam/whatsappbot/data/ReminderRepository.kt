@@ -7,11 +7,12 @@ import java.util.concurrent.Executors
 
 class ReminderRepository(context: Context) {
     private val dao = ReminderDatabase.get(context).reminderDao()
+    private val placeDao = ReminderDatabase.get(context).placeDao()
     private val executor = Executors.newSingleThreadExecutor()
 
     fun insertPending(
         message: String, contact: String, matchedPhrase: String, reminderAt: LocalDateTime, title: String = message, alarm: Boolean = false,
-        recurrence: String = "", status: String = ReminderEntity.STATUS_PENDING_CONFIRMATION, onComplete: (ReminderEntity) -> Unit
+        recurrence: String = "", status: String = ReminderEntity.STATUS_PENDING_CONFIRMATION, placeId: Long = 0, onComplete: (ReminderEntity) -> Unit
     ) {
         executor.execute {
             val reminder = ReminderEntity(
@@ -22,7 +23,8 @@ class ReminderRepository(context: Context) {
                 reminderAtEpochMillis = reminderAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
                 alarm = alarm,
                 recurrence = recurrence,
-                status = status
+                status = status,
+                placeId = placeId
             )
             val saved = reminder.copy(id = dao.insert(reminder))
             onComplete(saved)
@@ -33,7 +35,6 @@ class ReminderRepository(context: Context) {
 
     fun getAll(onComplete: (List<ReminderEntity>) -> Unit) = executor.execute { onComplete(dao.findAll()) }
 
-    fun updateTitle(id: Long, title: String) = executor.execute { dao.updateTitle(id, title) }
 
     fun setAlarm(id: Long, alarm: Boolean) = executor.execute { dao.updateAlarm(id, alarm) }
 
@@ -52,6 +53,23 @@ class ReminderRepository(context: Context) {
     /** Saves an edit from the reminder form and marks the reminder scheduled at [timeMillis]. */
     fun updateAndSchedule(id: Long, title: String, alarm: Boolean, recurrence: String, timeMillis: Long, onComplete: () -> Unit = {}) =
         executor.execute { dao.updateAndSchedule(id, title, alarm, recurrence, timeMillis); onComplete() }
+
+    /** Sets a reminder to ring on arrival at its place, counting arrivals from [notBeforeMillis]. */
+    fun waitForPlace(id: Long, title: String, alarm: Boolean, placeId: Long, notBeforeMillis: Long, onComplete: () -> Unit = {}) =
+        executor.execute { dao.updateAndWaitForPlace(id, title, alarm, placeId, notBeforeMillis); onComplete() }
+
+    fun getPlaces(onComplete: (List<PlaceEntity>) -> Unit) = executor.execute { onComplete(placeDao.findAll()) }
+
+    fun savePlace(place: PlaceEntity, onComplete: () -> Unit) = executor.execute {
+        if (place.id == 0L) placeDao.insert(place) else placeDao.update(place)
+        onComplete()
+    }
+
+    fun deletePlace(id: Long, onComplete: () -> Unit) = executor.execute {
+        dao.releaseFromPlace(id)
+        placeDao.delete(id)
+        onComplete()
+    }
 
     fun markFalseAlarm(id: Long) = executor.execute { dao.updateStatus(id, ReminderEntity.STATUS_FALSE_ALARM) }
 

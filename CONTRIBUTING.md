@@ -8,7 +8,7 @@ Promise Keeper reads the messages people send in WhatsApp. Privacy is its first 
 
 - **No internet access.** The app must not request the `INTERNET` permission, or any other permission that lets data leave the phone. That includes indirect routes: no libraries with networking code, analytics, crash reporting, ads or cloud APIs, even ones that "only send anonymous data".
 - **All processing on the device.** Detection, models and parsing run locally. No server calls, no online model hosting, no download-on-first-launch.
-- **No new data collected.** Don't read more than the messages the user sends and the chat name. Don't watch other apps or received messages.
+- **No new data collected.** Don't read more than the messages the user sends and the chat name. Don't read other apps or received messages. Two narrow exceptions exist, both on the phone only: location while a reminder is waiting for a saved place, and the fact that a payment app opened (nothing inside it), so the app can switch itself off.
 - **Data stays private.** Reminders stay in the app's private storage, excluded from backups.
 
 If you're not sure whether a change fits these rules, open an issue and ask before you start.
@@ -35,17 +35,9 @@ Adding labelled example messages to [tools/commitment_examples.py](tools/commitm
 
 **No coding needed: share your false alarms.** In the app, open **False alarms → Export → Copy & open GitHub form**, paste into the [Share false alarms](https://github.com/PixxySynchronous/Promise-keeper/issues/new?template=false-alarms.yml) form and submit. Check for anything private first; it's public. Each form is collected into [tools/contributed/](tools/contributed/README.md) and used the next time the model is retrained.
 
-### 3. An app icon
+### 3. A better UI
 
-The app has no icon yet and uses the Android default. A simple, clear icon that fits the idea of keeping promises and reminders would be great. Please provide:
-
-- an adaptive icon (separate foreground and background layers), plus a monochrome layer for themed icons
-- source files (SVG or a vector drawable) so it can be edited later
-- artwork you made yourself or that has a licence allowing use in this project. No WhatsApp or Meta branding.
-
-### 4. A better UI
-
-The interface works but is plain. The screens are built with Jetpack Compose in [MainActivity.kt](app/src/main/java/com/satyam/whatsappbot/MainActivity.kt) (reminders, false alarms), [SetupScreen.kt](app/src/main/java/com/satyam/whatsappbot/SetupScreen.kt) (setup and settings), [AlarmActivity.kt](app/src/main/java/com/satyam/whatsappbot/AlarmActivity.kt) and the notifications in [ReminderNotifications.kt](app/src/main/java/com/satyam/whatsappbot/ReminderNotifications.kt). Improvements to layout, visual design, dark mode, accessibility (screen readers, font scaling) and clarity are all welcome. Include before and after screenshots in your pull request.
+The screens are built with Jetpack Compose in [HomeScreen.kt](app/src/main/java/com/satyam/whatsappbot/HomeScreen.kt) (reminders and false alarms), [ReminderEditor.kt](app/src/main/java/com/satyam/whatsappbot/ReminderEditor.kt), [PlacesScreen.kt](app/src/main/java/com/satyam/whatsappbot/PlacesScreen.kt), [SettingsScreen.kt](app/src/main/java/com/satyam/whatsappbot/SettingsScreen.kt), [SetupScreen.kt](app/src/main/java/com/satyam/whatsappbot/SetupScreen.kt) and [AlarmActivity.kt](app/src/main/java/com/satyam/whatsappbot/AlarmActivity.kt). Colours, font and shared pieces are in [Look.kt](app/src/main/java/com/satyam/whatsappbot/Look.kt), the pinky promise animation in [Opening.kt](app/src/main/java/com/satyam/whatsappbot/Opening.kt) and the notifications in [ReminderNotifications.kt](app/src/main/java/com/satyam/whatsappbot/ReminderNotifications.kt). Improvements to clarity, accessibility (screen readers, font scaling) and a dark version are all welcome. Include before and after screenshots in your pull request.
 
 ## How to submit a change
 

@@ -15,6 +15,14 @@ class ReminderActionReceiver : BroadcastReceiver() {
         val repository = ReminderRepository(context)
         when (intent.action) {
             ReminderNotifications.ACTION_SET -> repository.get(id) { found ->
+                if (found != null && found.placeId != 0L) {
+                    repository.waitForPlace(id, found.title, found.alarm, found.placeId, found.reminderAtEpochMillis) {
+                        cancelConfirmation(context, id)
+                        PlaceWatcher.askIfAlreadyThere(context, id)
+                        PlaceWatcher.sync(context) { pendingResult.finish() }
+                    }
+                    return@get
+                }
                 // A repeating suggestion left waiting past its first time starts from the next occurrence.
                 val reminder = found?.let { r ->
                     if (r.repeat != null && r.reminderAtEpochMillis <= System.currentTimeMillis()) r.copy(reminderAtEpochMillis = ReminderNotifications.nextOccurrence(r)!!) else r
@@ -25,10 +33,26 @@ class ReminderActionReceiver : BroadcastReceiver() {
                 }
                 pendingResult.finish()
             }
+            // "You're already at Home": turn it into a normal reminder an hour from now...
+            ReminderNotifications.ACTION_IN_AN_HOUR -> repository.get(id) { reminder ->
+                cancelConfirmation(context, id)
+                val inAnHour = System.currentTimeMillis() + 60 * 60 * 1000L
+                if (reminder?.status == ReminderEntity.STATUS_WAITING_FOR_PLACE && ReminderNotifications.schedule(context, reminder.copy(reminderAtEpochMillis = inAnHour))) {
+                    repository.updateAndSchedule(id, reminder.title, reminder.alarm, "", inAnHour) { PlaceWatcher.sync(context) { pendingResult.finish() } }
+                } else {
+                    pendingResult.finish()
+                }
+            }
+            // ...or leave it waiting, which it already is.
+            ReminderNotifications.ACTION_NEXT_VISIT -> {
+                cancelConfirmation(context, id)
+                pendingResult.finish()
+            }
             ReminderNotifications.ACTION_IGNORE -> {
                 repository.markIgnored(id)
                 cancelConfirmation(context, id)
-                pendingResult.finish()
+                // Dismissed from "You're already at Home": once that's saved, stop watching for the place.
+                repository.get(id) { PlaceWatcher.sync(context) { pendingResult.finish() } }
             }
             // Skip asks why in the same notification; Back returns to Set / Edit time / Skip.
             ReminderNotifications.ACTION_SKIP, ReminderNotifications.ACTION_BACK -> repository.get(id) { reminder ->

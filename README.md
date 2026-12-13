@@ -18,15 +18,18 @@ It understands **English, Hinglish and Hindi (Devanagari)**.
 
 **Make a reminder in the app:** tap **New reminder** to make a reminder yourself, either once or repeating every day, every week (on the days you pick), every month or every year. **Edit** on any reminder changes its time, makes it repeat or renames it.
 
-**See everything it can do:** the strip at the top of the home screen cycles through the features. Tap it for the full list, the installed version and what's new.
+**Reminders at a place:** save places like Gym, Home or Office with the pin button at the top of the app. Then *"I'll do it once I reach gym"* or *"ghar pahunch ke karunga"* reminds you when you arrive. If you're already there, it waits for your next visit.
+
+**See everything it can do:** **Settings → What it can do** lists every feature, the installed version and what's new.
 
 ## Privacy
 
 - **No internet access.** The app does not request Android's `INTERNET` permission, so Android itself blocks it from connecting to anything. Your messages cannot leave the phone.
 - **On-device AI.** Detection runs entirely on the phone: a phrase list plus a small multilingual language model.
-- **WhatsApp only.** The accessibility service is limited to WhatsApp and WhatsApp Business. It reads the messages you type and send, plus the chat name.
+- **Reads WhatsApp only.** The accessibility service reads the messages you type and send in WhatsApp and WhatsApp Business, plus the chat name. Android also tells it when a payment app opens, so it can switch itself off. It never reads anything in those apps, and you can turn this off in Settings.
+- **Location is optional and stays on the phone.** It's used only if you save a place, and checked only while a reminder is waiting for one. A notification shows when that's happening. Places are stored in the app and excluded from backups.
 - **Stored locally.** Reminders are saved only in the app's private storage, which is excluded from backups. **Delete** removes the reminder and its message permanently.
-- **Check it yourself.** Tap **Verify** under the app's title. Android's app info shows Promise Keeper has used 0 B of mobile data and Wi-Fi, and its permission list, [AndroidManifest.xml](app/src/main/AndroidManifest.xml), has no `INTERNET` line.
+- **Check it yourself.** Tap **Settings → Check the privacy yourself**. Android's app info shows Promise Keeper has used 0 B of mobile data and Wi-Fi, and its permission list, [AndroidManifest.xml](app/src/main/AndroidManifest.xml), has no `INTERNET` line.
 
 ## Install
 
@@ -61,26 +64,26 @@ Or install by hand:
    - removing battery limits
    
    If the accessibility switch is greyed out ("Restricted setting"), the guide explains how to allow it.
-6. Test it: send yourself `kal bhej dunga` in WhatsApp. A *Reminder suggestion* notification should appear.
+6. Test it: send yourself `kal bhej dunga` in WhatsApp. A *Remind you…?* notification should appear.
 
-**Bank or UPI app says Promise Keeper is suspicious?** Some payment apps refuse to run while an accessibility service from a downloaded app is on. Before paying, open Promise Keeper → **⚙ Settings** → **Turn off for now**. Afterwards, turn it back on from step 2 of the same screen. Promises you send while it's off aren't noticed. Whenever Promise Keeper is switched off, you get a reminder a couple of minutes later, then once a day until it's back on.
+**Bank or UPI app says Promise Keeper is suspicious?** Some payment apps refuse to run while an accessibility service from a downloaded app is on. When you open one, Promise Keeper switches itself off, and a notification stays until you turn it back on. If the payment app still complains, close it and open it again. Android doesn't let an app turn its own accessibility service back on, so that step is yours. Promises you send while it's off aren't noticed. If your payment apps never complain, turn this off in **⚙ Settings** → **Switch off for payment apps**.
 
 The app is about 130 MB, mostly the language model.
 
 ## How well it works
 
-Measured on 981 labelled example messages, scoring each with a model that had not been trained on that message:
+Measured on 1060 labelled example messages, scoring each with a model that had not been trained on that message:
 
 | | Promises caught | Ordinary messages wrongly flagged |
 |---|---|---|
-| English | 89% | 1% |
-| Hinglish | 98% | 1% |
+| English | 90% | 2% |
+| Hinglish | 98% | 3% |
 | Hindi | 100% | 0% |
-| Overall | 95% | 0.8% |
+| Overall | 95% | 2.1% |
 
-Detection uses phrase rules first and the AI model for what they miss. On their own, the rules catch 87% of promises and the model 76%; together, 95%.
+Detection uses phrase rules first and the AI model for what they miss. On their own, the rules catch 88% of promises and the model 69%; together, 95%.
 
-These examples were written by hand, not taken from real chats, and the phrase rules were written using them, so real-world results will be lower. Very short or unusual messages are the most likely to be missed.
+Nearly all of these examples were written by hand, not taken from real chats, and the phrase rules were written using them, so real-world results will be lower. Very short or unusual messages are the most likely to be missed.
 
 ## Help improve detection
 
@@ -97,11 +100,12 @@ Only the message text and what flagged it are shared, never contact names. Check
 
 - **Contact names are guessed** from the WhatsApp screen and are sometimes wrong.
 - **Some brands kill background apps aggressively**, including Xiaomi, Oppo, Vivo, Realme and Huawei. Follow the battery step in the setup guide.
+- **Place reminders can be a few minutes late,** because location is checked sparingly to save battery.
 - **Only messages you send are checked.** Messages you receive are not.
 
 ## Contributing
 
-Help is welcome with app size, detection, an app icon and the UI. See [CONTRIBUTING.md](CONTRIBUTING.md). Everything must keep running on the phone: privacy comes first.
+Help is welcome with app size, detection and the UI. See [CONTRIBUTING.md](CONTRIBUTING.md). Everything must keep running on the phone: privacy comes first.
 
 Like the app? A ⭐ star on this repository works like a rating and helps others find it.
 
@@ -139,6 +143,6 @@ python -m venv .venv && .venv/bin/pip install -r tools/requirements.txt
 
 ## Credits
 
-The bundled sentence model appears to be a quantised [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) from Sentence Transformers, licensed Apache-2.0. *(Maintainer: confirm the source and keep its license notice.)* The app uses [ONNX Runtime](https://onnxruntime.ai) (MIT).
+The bundled sentence model appears to be a quantised [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) from Sentence Transformers, licensed Apache-2.0. *(Maintainer: confirm the source and keep its license notice.)* The app uses [ONNX Runtime](https://onnxruntime.ai) (MIT) and the [Baloo 2](https://github.com/EkType/Baloo2) font (SIL Open Font License 1.1).
 
 WhatsApp is a trademark of Meta. This project is not affiliated with or endorsed by WhatsApp or Meta.

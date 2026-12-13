@@ -22,7 +22,7 @@ object UpdateReminder {
     private const val KEY_ON = "on"
     private const val KEY_NEXT = "next_at"
     private const val CHANNEL = "updates"
-    private const val NOTIFICATION_ID = 8
+    private const val NOTIFICATION_ID = -8 // Negative: reminders use their own positive ids.
     private const val INTERVAL_MS = 30L * 24 * 60 * 60 * 1000
     // TESTING ONLY: the reminder fires about a minute after opening the app. Must be false in any release.
     private const val TEST_REMIND_SOON = false
@@ -59,7 +59,8 @@ object UpdateReminder {
         )
         val text = "You're on version $version. New versions come out from time to time with fixes and features. Tap to see the latest."
         val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setSmallIcon(R.drawable.ic_stat_pk)
+            .setColor(0xFFD61C74.toInt())
             .setContentTitle("Check for a new Promise Keeper version")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))

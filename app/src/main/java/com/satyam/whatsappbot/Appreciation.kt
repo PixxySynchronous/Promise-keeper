@@ -85,16 +85,16 @@ object Appreciation {
             )
             Step.LIKED -> AlertDialog(
                 onDismissRequest = later,
-                title = { Text("⭐ Give it a star?") },
+                title = { Text("Give it a star?") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Promise Keeper isn't on the Play Store, so there's no rating. A star on GitHub is the same thing: it shows others the app is worth trying, and helps more people find it.")
-                        Text("Open the page and tap ☆ Star at the top. It takes a few seconds with a free GitHub account.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Open the page and tap Star at the top. It takes a few seconds with a free GitHub account.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 confirmButton = {
                     Column(horizontalAlignment = Alignment.End) {
-                        TextButton(onClick = { openInBrowser(context, REPO_URL); done() }) { Text("⭐ Star on GitHub") }
+                        TextButton(onClick = { openInBrowser(context, REPO_URL); done() }) { Text("Star on GitHub") }
                         TextButton(onClick = { step = Step.NO_ACCOUNT }) { Text("No GitHub account?") }
                         TextButton(onClick = later) { Text("Maybe later") }
                     }
