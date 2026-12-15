@@ -25,6 +25,8 @@ import androidx.core.content.ContextCompat
 import com.satyam.whatsappbot.data.PlaceEntity
 import com.satyam.whatsappbot.data.ReminderDatabase
 import com.satyam.whatsappbot.data.ReminderEntity
+import com.satyam.whatsappbot.data.placeEvent
+import com.satyam.whatsappbot.data.placeWhen
 import com.satyam.whatsappbot.domain.ArrivalRule
 import java.util.concurrent.Executors
 
@@ -36,6 +38,8 @@ object PlaceWatcher {
     private const val PREFS = "place_watch"
     private const val KEY_AWAY = "seen_away"
     private const val KEY_ASK = "ask_if_there"
+    private const val KEY_INSIDE = "seen_inside"
+    private const val KEY_AREA = "area"
     private val executor = Executors.newSingleThreadExecutor()
 
     fun hasLocation(context: Context) = granted(context, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -83,9 +87,11 @@ object PlaceWatcher {
         }
     }
 
-    // Which waiting reminders have seen the user away from the place. Kept on disk, so a restart doesn't miss an arrival.
+    // Which waiting reminders have seen the user away from (or, for leaving, inside) the place, and where "here" is for
+    // "when I leave". Kept on disk, so a restart doesn't miss an arrival.
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private fun away(context: Context) = prefs(context).getStringSet(KEY_AWAY, emptySet()).orEmpty()
+    private fun away(context: Context) = set(context, KEY_AWAY)
+    private fun set(context: Context, key: String) = prefs(context).getStringSet(key, emptySet()).orEmpty()
 
     // Includes the place, so changing a reminder's place starts over.
     private fun key(reminder: ReminderEntity) = "${reminder.id}:${reminder.placeId}"
@@ -97,13 +103,37 @@ object PlaceWatcher {
         if (!wasAway(context, reminder)) prefs(context).edit().putStringSet(KEY_AWAY, away(context) + key(reminder)).apply()
     }
 
+    fun wasInside(context: Context, reminder: ReminderEntity) = key(reminder) in set(context, KEY_INSIDE)
+
+    @Synchronized
+    fun setInside(context: Context, reminder: ReminderEntity) {
+        if (!wasInside(context, reminder)) prefs(context).edit().putStringSet(KEY_INSIDE, set(context, KEY_INSIDE) + key(reminder)).apply()
+    }
+
+    /** Where "here" is for a "when I leave" reminder, once a clear location has been seen: latitude to longitude. */
+    fun area(context: Context, reminderId: Long): Pair<Double, Double>? =
+        set(context, KEY_AREA).firstOrNull { it.substringBefore(':') == reminderId.toString() }
+            ?.split(':')?.let { it[1].toDouble() to it[2].toDouble() }
+
+    @Synchronized
+    fun setArea(context: Context, reminderId: Long, latitude: Double, longitude: Double) {
+        val others = set(context, KEY_AREA).filterNot { it.substringBefore(':') == reminderId.toString() }
+        prefs(context).edit().putStringSet(KEY_AREA, (others + "$reminderId:$latitude:$longitude").toSet()).apply()
+    }
+
     /**
-     * Call when the user sets a place reminder: if the first clear location shows they're already there, they're asked
-     * whether to use a time instead. Only then, so a reminder for tomorrow doesn't ask at midnight.
+     * Call when the user sets a place reminder. "Here" becomes wherever they are now, and leaving starts over. For an
+     * arrival: if the first clear location shows they're already there, they're asked whether to use a time instead.
+     * Only then, so a reminder for tomorrow doesn't ask at midnight.
      */
     @Synchronized
-    fun askIfAlreadyThere(context: Context, reminderId: Long) {
-        prefs(context).edit().putStringSet(KEY_ASK, asking(context) + reminderId.toString()).apply()
+    fun startedWaiting(context: Context, reminderId: Long) {
+        val id = reminderId.toString()
+        prefs(context).edit()
+            .putStringSet(KEY_ASK, asking(context) + id)
+            .putStringSet(KEY_AREA, set(context, KEY_AREA).filterNot { it.substringBefore(':') == id }.toSet())
+            .putStringSet(KEY_INSIDE, set(context, KEY_INSIDE).filterNot { it.substringBefore(':') == id }.toSet())
+            .apply()
     }
 
     /** Whether to ask about this reminder, once. */
@@ -119,8 +149,12 @@ object PlaceWatcher {
 
     @Synchronized
     private fun forgetAllBut(context: Context, ids: List<Long>) {
-        val keep = away(context).filter { it.substringBefore(':').toLong() in ids }.toSet()
-        if (keep != away(context)) prefs(context).edit().putStringSet(KEY_AWAY, keep).apply()
+        val edit = prefs(context).edit()
+        for (key in listOf(KEY_AWAY, KEY_INSIDE, KEY_AREA)) {
+            val keep = set(context, key).filter { it.substringBefore(':').toLong() in ids }.toSet()
+            if (keep != set(context, key)) edit.putStringSet(key, keep)
+        }
+        edit.apply()
     }
 }
 
@@ -137,16 +171,19 @@ class PlaceWatchService : Service() {
     private val executor = Executors.newSingleThreadExecutor()
     private val manager by lazy { getSystemService(LocationManager::class.java) }
     private val listener = LocationListener(::onLocation)
-    private var targets: List<Pair<ReminderEntity, PlaceEntity>> = emptyList()
+    // A "when I leave" reminder has no place until the first clear location says where "here" is.
+    private var targets: List<Pair<ReminderEntity, PlaceEntity?>> = emptyList()
     private var currentRequest: Pair<Long, Int>? = null
     // Where the user has been staying and since when, to look less often while they aren't moving.
     private var anchor: Location? = null
+    // What the notification says now.
+    private var shown: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
-            startForeground(NOTIFICATION_ID, notification("Waiting for you to arrive"), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            startForeground(NOTIFICATION_ID, notification("Waiting for a place"), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         } catch (e: RuntimeException) {
             // Location permission was taken away, or Android refused; the Places screen shows what's missing.
             Log.w("PlaceWatcher", "Could not watch places", e)
@@ -162,13 +199,21 @@ class PlaceWatchService : Service() {
         val database = ReminderDatabase.get(this)
         val places = database.placeDao().findAll().associateBy { it.id }
         val now = System.currentTimeMillis()
-        val found = database.reminderDao().findWaitingForPlace().filter { it.reminderAtEpochMillis <= now }
-            .mapNotNull { reminder -> places[reminder.placeId]?.let { reminder to it } }
+        val found = database.reminderDao().findWaitingForPlace().filter { it.reminderAtEpochMillis <= now }.mapNotNull { reminder ->
+            if (reminder.placeId == ReminderEntity.HERE) reminder to PlaceWatcher.area(this, reminder.id)?.let { here(it.first, it.second) }
+            else places[reminder.placeId]?.let { reminder to it }
+        }
         handler.post {
             targets = found
             if (found.isEmpty()) return@post stopSelf()
-            val names = found.map { it.second.name }.distinct().joinToString(", ")
-            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification("Will remind you when you reach $names"))
+            // "Will remind you when you reach Gym and when you leave here"; with more, just how many, to fit one line.
+            val waits = found.map { (reminder, place) -> reminder.placeWhen(place?.name) ?: "when you leave here" }.distinct()
+            val title = if (waits.size <= 2) "Will remind you " + waits.joinToString(" and ") else "Waiting for ${waits.size} places"
+            // Posted again only when it changes, so it never shows up as new.
+            if (shown != title) {
+                shown = title
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(title))
+            }
             // Look straight away, then as often as the distance calls for.
             currentRequest = null
             request(60_000L, LocationRequest.QUALITY_BALANCED_POWER_ACCURACY)
@@ -195,10 +240,27 @@ class PlaceWatchService : Service() {
         val accuracy = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE
         var nearest = Float.MAX_VALUE
         val arrived = mutableListOf<Pair<ReminderEntity, PlaceEntity>>()
+        targets = targets.map { (reminder, place) ->
+            // The first clear location after "when I leave" is where "here" is.
+            if (place == null && accuracy <= ArrivalRule.AREA_ACCURACY) {
+                PlaceWatcher.setArea(this, reminder.id, location.latitude, location.longitude)
+                reminder to here(location.latitude, location.longitude)
+            } else reminder to place
+        }
         for ((reminder, place) in targets) {
+            if (place == null) continue
             val result = FloatArray(1)
             Location.distanceBetween(location.latitude, location.longitude, place.latitude, place.longitude, result)
             nearest = minOf(nearest, result[0])
+            if (reminder.leaving) {
+                when (ArrivalRule.leaving(result[0], accuracy, place.radiusMeters, PlaceWatcher.wasInside(this, reminder))) {
+                    // Being there is expected for leaving, so nobody is asked "You're already at…".
+                    ArrivalRule.Leaving.INSIDE -> { PlaceWatcher.setInside(this, reminder); PlaceWatcher.takeAsk(this, reminder.id) }
+                    ArrivalRule.Leaving.LEFT -> arrived += reminder to place
+                    ArrivalRule.Leaving.NOT_YET -> Unit
+                }
+                continue
+            }
             when (ArrivalRule.check(result[0], accuracy, place.radiusMeters, PlaceWatcher.wasAway(this, reminder))) {
                 ArrivalRule.Result.ARRIVED -> arrived += reminder to place
                 ArrivalRule.Result.AWAY -> {
@@ -210,7 +272,8 @@ class PlaceWatchService : Service() {
             }
         }
         if (arrived.isNotEmpty()) {
-            targets = targets - arrived.toSet()
+            val done = arrived.map { it.first.id }.toSet()
+            targets = targets.filterNot { it.first.id in done }
             remind(arrived)
         }
         val start = anchor
@@ -230,22 +293,37 @@ class PlaceWatchService : Service() {
             dao.updateTimeAndSchedule(reminder.id, System.currentTimeMillis())
             // In case "You're already at…" is still showing from when it was set.
             NotificationManagerCompat.from(this).cancel(ReminderNotifications.confirmationNotificationId(reminder.id))
-            ReminderNotifications.showReminder(this, reminder, arrivedAt = place.name)
+            ReminderNotifications.showReminder(this, reminder, placeEvent(place.name.takeIf { place.id != ReminderEntity.HERE }, reminder.leaving))
         }
         PlaceWatcher.sync(this)
     }
 
+    private fun here(latitude: Double, longitude: Double) = PlaceEntity(ReminderEntity.HERE, "", latitude, longitude, ArrivalRule.AREA_RADIUS)
+
+    /**
+     * Android requires a notification while location is used in the background. This is the quietest kind: no sound,
+     * vibration, pop-up, badge or status bar icon, folded away with the silent notifications. Only this one; the
+     * reminders themselves keep their own channels.
+     */
     private fun notification(text: String) = run {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Waiting for a place", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Shown while a reminder is waiting for you to reach a saved place"
-            }
-        )
+        getSystemService(NotificationManager::class.java).apply {
+            // Earlier 2.0 builds used a louder channel, and an app can't lower one the user may have changed.
+            deleteNotificationChannel(OLD_CHANNEL)
+            createNotificationChannel(
+                NotificationChannel(CHANNEL, "Waiting for a place", NotificationManager.IMPORTANCE_MIN).apply {
+                    description = "Shown while a reminder is waiting for you to reach or leave a place. Never makes a sound."
+                    setShowBadge(false)
+                }
+            )
+        }
         NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_pk)
             .setColor(0xFFD61C74.toInt())
             .setContentTitle(text)
-            .setContentText("Your location is checked on this phone only, and never leaves it.")
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
             .setContentIntent(PendingIntent.getActivity(this, 3, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE))
             .setOngoing(true)
             .setSilent(true)
@@ -260,7 +338,8 @@ class PlaceWatchService : Service() {
     }
 
     companion object {
-        private const val CHANNEL = "place_watch"
+        private const val CHANNEL = "place_watch_quiet"
+        private const val OLD_CHANNEL = "place_watch"
         private const val NOTIFICATION_ID = -9 // Negative: reminders use their own positive ids.
         private const val STAYING_NANOS = 10 * 60 * 1_000_000_000L
 

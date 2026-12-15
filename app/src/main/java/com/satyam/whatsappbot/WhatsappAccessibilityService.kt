@@ -6,16 +6,12 @@ import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import com.satyam.whatsappbot.data.ReminderDatabase
 import com.satyam.whatsappbot.data.ReminderRepository
 import com.satyam.whatsappbot.domain.CommitmentMatch
-import com.satyam.whatsappbot.domain.DefaultTimes
 import com.satyam.whatsappbot.domain.ManualReminder
 import com.satyam.whatsappbot.domain.OnDeviceSemanticClassifier
-import com.satyam.whatsappbot.domain.PlaceMatcher
 import com.satyam.whatsappbot.domain.RuleBasedCommitmentDetector
 import com.satyam.whatsappbot.domain.SelfNote
-import com.satyam.whatsappbot.domain.TimeParser
 import java.time.LocalDateTime
 import java.util.concurrent.Executors
 
@@ -41,8 +37,7 @@ class WhatsappAccessibilityService : AccessibilityService() {
     private var paymentApps = emptySet<String>()
     private val detector = RuleBasedCommitmentDetector()
     private val semanticClassifier by lazy { OnDeviceSemanticClassifier(this) }
-    // Built per message so a changed default time applies immediately.
-    private fun timeParser() = TimeParser(DefaultTimes(day = ReminderSettings.defaultTime(this)))
+    private fun timeParser() = MessageReminder.timeParser(this)
     // Detection may load the ONNX model and tokenizer, so keep it off the main thread.
     private val detectionExecutor = Executors.newSingleThreadExecutor()
     private lateinit var reminderRepository: ReminderRepository
@@ -78,65 +73,36 @@ class WhatsappAccessibilityService : AccessibilityService() {
     private fun detectAndSuggest(message: String, contact: String) {
         val safeContact = contact.ifBlank { "Unknown contact" }
         val parsed = timeParser().parse(message, LocalDateTime.now())
-        val place = placeIn(message, parsed != null)
+        val place = MessageReminder.placeIn(this, message, parsed != null)
         ManualReminder.extract(message)?.let { text ->
-            val (time, repeat) = whenToRemind(text, place)
-            reminderRepository.insertPending(message, safeContact, ManualReminder.MATCHED_PHRASE, time, title = text, alarm = ReminderSettings.alarmByDefault(this), recurrence = repeat, placeId = place) { reminder ->
-                ReminderNotifications.showConfirmation(this, reminder)
-            }
+            suggest(message, safeContact, ManualReminder.MATCHED_PHRASE, MessageReminder.plan(this, text, place), title = text)
             return
         }
 
         // A note in your own chat with a time, a repeat or a saved place is a reminder, whatever its wording.
         if (SelfNote.isSelfChat(contact)) {
-            val now = LocalDateTime.now()
-            val parser = timeParser()
-            if (place != 0L || parsed != null || parser.parseRecurrence(message, now) != null) {
-                val (time, repeat) = whenToRemind(message, place)
-                reminderRepository.insertPending(message, safeContact, SelfNote.MATCHED_PHRASE, time, alarm = ReminderSettings.alarmByDefault(this), recurrence = repeat, placeId = place) { reminder ->
-                    ReminderNotifications.showConfirmation(this, reminder)
-                }
+            if (place != null || parsed != null || timeParser().parseRecurrence(message, LocalDateTime.now()) != null) {
+                suggest(message, safeContact, SelfNote.MATCHED_PHRASE, MessageReminder.plan(this, message, place))
                 return
             }
         }
 
         // Phrase list first; the on-device model only sees messages without a clear "not a promise" signal.
-        val match = detector.detect(message, atPlace = place != 0L)
+        val match = detector.detect(message, atPlace = place != null)
             ?: semanticClassifier
-                .takeIf { !detector.rejects(message) && (detector.hasCommitmentCue(message) || parsed != null || place != 0L) }
+                .takeIf { !detector.rejects(message) && (detector.hasCommitmentCue(message) || parsed != null || place != null) }
                 ?.classify(message)
                 ?.takeIf { it.isCommitment }
                 ?.let { CommitmentMatch(message, "semantic AI (${"%.2f".format(it.confidence)})") }
             ?: return
-        val (time, repeat) = whenToRemind(message, place)
-        reminderRepository.insertPending(message, safeContact, match.matchedPhrase, time, alarm = ReminderSettings.alarmByDefault(this), recurrence = repeat, placeId = place) { reminder ->
-            ReminderNotifications.showConfirmation(this, reminder)
-        }
+        suggest(message, safeContact, match.matchedPhrase, MessageReminder.plan(this, message, place))
     }
 
-    /**
-     * The saved place the message says the user will reach ("once I reach gym"), or 0. A message that repeats ("roz gym
-     * pahunch ke") keeps its time instead: place reminders ring once.
-     */
-    private fun placeIn(message: String, hasTime: Boolean): Long {
-        if (timeParser().parseRecurrence(message, LocalDateTime.now()) != null) return 0
-        val places = ReminderDatabase.get(this).placeDao().findAll()
-        return PlaceMatcher.find(message, places.map { it.name }, hasTime)?.let { places[it].id } ?: 0
-    }
-
-    /**
-     * The first reminder time, and the encoded repeat ("every monday", "roz subah") or empty for a one-time reminder.
-     * With a place, the time is when arrivals start to count: now, or the start of a later day the message names.
-     */
-    private fun whenToRemind(text: String, place: Long): Pair<LocalDateTime, String> {
-        val now = LocalDateTime.now()
-        val parser = timeParser()
-        if (place != 0L) {
-            val day = parser.parse(text, now)?.dateTime?.toLocalDate()
-            return (if (day != null && day.isAfter(now.toLocalDate())) day.atStartOfDay() else now) to ""
-        }
-        val repeat = parser.parseRecurrence(text, now)
-        return (repeat?.next(now) ?: parser.parseOrDefault(text, now).dateTime) to repeat?.encode().orEmpty()
+    private fun suggest(message: String, contact: String, matchedPhrase: String, plan: MessageReminder.Plan, title: String = message) {
+        reminderRepository.insertPending(
+            message, contact, matchedPhrase, plan.time, title = title, alarm = ReminderSettings.alarmByDefault(this), recurrence = plan.repeat,
+            placeId = plan.place?.placeId ?: 0L, leaving = plan.place?.leaving ?: false
+        ) { reminder -> ReminderNotifications.showConfirmation(this, reminder) }
     }
 
     override fun onDestroy() {

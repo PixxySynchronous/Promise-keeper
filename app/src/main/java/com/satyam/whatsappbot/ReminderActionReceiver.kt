@@ -16,9 +16,9 @@ class ReminderActionReceiver : BroadcastReceiver() {
         when (intent.action) {
             ReminderNotifications.ACTION_SET -> repository.get(id) { found ->
                 if (found != null && found.placeId != 0L) {
-                    repository.waitForPlace(id, found.title, found.alarm, found.placeId, found.reminderAtEpochMillis) {
+                    repository.waitForPlace(id, found.title, found.alarm, found.placeId, found.leaving, found.reminderAtEpochMillis) {
                         cancelConfirmation(context, id)
-                        PlaceWatcher.askIfAlreadyThere(context, id)
+                        PlaceWatcher.startedWaiting(context, id)
                         PlaceWatcher.sync(context) { pendingResult.finish() }
                     }
                     return@get

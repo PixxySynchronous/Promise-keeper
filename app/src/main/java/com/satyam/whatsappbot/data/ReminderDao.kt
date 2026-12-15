@@ -27,17 +27,17 @@ interface ReminderDao {
     @Query("UPDATE reminders SET alarm = :alarm WHERE id = :id")
     fun updateAlarm(id: Long, alarm: Boolean)
 
-    @Query("UPDATE reminders SET title = :title, alarm = :alarm, recurrence = :recurrence, reminderAtEpochMillis = :timeMillis, placeId = 0, status = 'SCHEDULED' WHERE id = :id")
+    @Query("UPDATE reminders SET title = :title, alarm = :alarm, recurrence = :recurrence, reminderAtEpochMillis = :timeMillis, placeId = 0, leaving = 0, status = 'SCHEDULED' WHERE id = :id")
     fun updateAndSchedule(id: Long, title: String, alarm: Boolean, recurrence: String, timeMillis: Long)
 
     @Query("SELECT * FROM reminders WHERE status = 'WAITING_FOR_PLACE'")
     fun findWaitingForPlace(): List<ReminderEntity>
 
-    @Query("UPDATE reminders SET title = :title, alarm = :alarm, recurrence = '', reminderAtEpochMillis = :notBeforeMillis, placeId = :placeId, status = 'WAITING_FOR_PLACE' WHERE id = :id")
-    fun updateAndWaitForPlace(id: Long, title: String, alarm: Boolean, placeId: Long, notBeforeMillis: Long)
+    @Query("UPDATE reminders SET title = :title, alarm = :alarm, recurrence = '', reminderAtEpochMillis = :notBeforeMillis, placeId = :placeId, leaving = :leaving, status = 'WAITING_FOR_PLACE' WHERE id = :id")
+    fun updateAndWaitForPlace(id: Long, title: String, alarm: Boolean, placeId: Long, leaving: Boolean, notBeforeMillis: Long)
 
     /** When a place is deleted: its waiting reminders go back to review, to be given a time. */
-    @Query("UPDATE reminders SET placeId = 0, status = CASE WHEN status = 'WAITING_FOR_PLACE' THEN 'PENDING_CONFIRMATION' ELSE status END WHERE placeId = :placeId")
+    @Query("UPDATE reminders SET placeId = 0, leaving = 0, status = CASE WHEN status = 'WAITING_FOR_PLACE' THEN 'PENDING_CONFIRMATION' ELSE status END WHERE placeId = :placeId")
     fun releaseFromPlace(placeId: Long)
 
     @Query("DELETE FROM reminders WHERE id = :id")

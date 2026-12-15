@@ -1,9 +1,16 @@
 package com.satyam.whatsappbot
 
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -35,6 +43,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,22 +53,34 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.satyam.whatsappbot.data.PlaceEntity
 import com.satyam.whatsappbot.data.ReminderEntity
+import com.satyam.whatsappbot.data.placeShort
+import com.satyam.whatsappbot.data.placeWhen
 import com.satyam.whatsappbot.domain.ManualReminder
 import com.satyam.whatsappbot.domain.Recurrence
+import com.satyam.whatsappbot.domain.TileGrid
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 
 private enum class HomeTab(val label: String) { REVIEW("To review"), ACTIVE("Active"), FALSE_ALARMS("False alarms") }
 
@@ -83,8 +104,9 @@ fun HomeScreen(
     deleteReminders: (List<ReminderEntity>) -> Unit,
     exportFalseAlarms: (List<ReminderEntity>) -> Unit,
     contributeFalseAlarms: (List<ReminderEntity>) -> Unit,
-    saveReminder: (ReminderEntity?, String, LocalDateTime, Recurrence?, Boolean, Long) -> Unit,
+    saveReminder: (ReminderEntity?, String, LocalDateTime, Recurrence?, Boolean, PlaceChoice?) -> Unit,
     switchRepeating: (ReminderEntity, Boolean) -> Unit,
+    addMissed: (message: String, contact: String) -> Unit,
     places: List<PlaceEntity>,
     locationReady: Boolean,
     openPlaces: () -> Unit
@@ -92,6 +114,7 @@ fun HomeScreen(
     var pendingDelete by remember { mutableStateOf<ReminderEntity?>(null) }
     var creating by remember { mutableStateOf(false) }
     var skipping by remember { mutableStateOf<ReminderEntity?>(null) }
+    var addingMissed by remember { mutableStateOf(false) }
     // The active reminder whose details are open. Looked up by id, so the sheet shows changes straight away.
     var openId by remember { mutableStateOf<Long?>(null) }
     // Suggestions waiting for an answer are not active reminders yet; keep the two groups apart.
@@ -128,7 +151,7 @@ fun HomeScreen(
             when (tab) {
                 HomeTab.REVIEW -> ReviewTab(toReview, places, confirm, editTime, { skipping = it }, { pendingDelete = it }) { deleteReminders(toReview) }
                 HomeTab.ACTIVE -> ActiveTab(active, places, { openId = it.id }) { deleteReminders(active) }
-                HomeTab.FALSE_ALARMS -> FalseAlarmsTab(falseAlarms, restoreFalseAlarm, { pendingDelete = it }, deleteAllFalseAlarms, exportFalseAlarms, contributeFalseAlarms)
+                HomeTab.FALSE_ALARMS -> FalseAlarmsTab(falseAlarms, restoreFalseAlarm, { pendingDelete = it }, deleteAllFalseAlarms, exportFalseAlarms, contributeFalseAlarms) { addingMissed = true }
             }
         }
         if (tab != HomeTab.FALSE_ALARMS) NewReminderButton { creating = true } else Spacer(Modifier.navigationBarsPadding())
@@ -140,6 +163,8 @@ fun HomeScreen(
             edit = { openId = null; editTime(reminder) }, delete = { openId = null; pendingDelete = reminder }
         )
     }
+    // The pasted promise goes to To review, so that's where the user is taken to see it.
+    if (addingMissed) MissedPromiseDialog({ message, contact -> addMissed(message, contact); tab = HomeTab.REVIEW; tabChosen = true }) { addingMissed = false }
     pendingDelete?.let { reminder ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -190,13 +215,13 @@ private fun NewReminderButton(onClick: () -> Unit) = Row(
     Text("New reminder", style = MaterialTheme.typography.titleMedium, color = Color.White)
 }
 
-/** Detected promises, each waiting for Pinky promise, Edit or Skip. */
+/** Detected promises, each waiting for Set, Edit or Skip, like the notification. */
 @Composable
 private fun ReviewTab(
     items: List<ReminderEntity>, places: List<PlaceEntity>, confirm: (ReminderEntity) -> Unit, edit: (ReminderEntity) -> Unit,
     skip: (ReminderEntity) -> Unit, delete: (ReminderEntity) -> Unit, deleteAll: () -> Unit
 ) = LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
-    if (items.isEmpty()) item { Empty("Nothing to review", "When you promise something on WhatsApp, it shows up here. Then make it a pinky promise, or skip it.") }
+    if (items.isEmpty()) item { Empty("Nothing to review", "When you promise something on WhatsApp, it shows up here. Then set it, or skip it.") }
     items(items, key = { it.id }) { reminder ->
         PinkyCard {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -204,13 +229,15 @@ private fun ReviewTab(
                 Text(reminder.whenText(places), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
             val asked = reminder.matchedPhrase == ManualReminder.MATCHED_PHRASE
+            // Pasted in by the user, so it was a promise: there's no false alarm to learn from either.
+            val added = asked || reminder.matchedPhrase == ReminderEntity.MISSED
             Text(if (asked) reminder.title else "\u201C${reminder.title}\u201D", style = MaterialTheme.typography.titleLarge, maxLines = 5, overflow = TextOverflow.Ellipsis)
             if (reminder.contact.isNotBlank()) Text("To ${reminder.contact}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                PinkButton("Pinky promise", { confirm(reminder) }, Modifier.weight(1f))
+                PinkButton("Set", { confirm(reminder) }, Modifier.weight(1f))
                 SoftButton("Edit", { edit(reminder) })
                 // The user asked for this one with the word "reminder", so there's no false alarm to learn from.
-                if (asked) SoftButton("Delete", { delete(reminder) }) else SoftButton("Skip", { skip(reminder) })
+                if (added) SoftButton("Delete", { delete(reminder) }) else SoftButton("Skip", { skip(reminder) })
             }
         }
     }
@@ -218,43 +245,128 @@ private fun ReviewTab(
 }
 
 /** Reminders that are set, as tiles, soonest first. Yellow is next up; tap one for its details. */
+/** Which Active tiles the user stretched across both columns. Kept on this phone only; gone reminders are dropped. */
+private object TileSizes {
+    private const val PREFS = "home_tiles"
+    private const val KEY_WIDE = "wide"
+    fun wide(context: Context): Set<Long> = prefs(context).getStringSet(KEY_WIDE, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+    fun save(context: Context, wide: Set<Long>) = prefs(context).edit().putStringSet(KEY_WIDE, wide.map { it.toString() }.toSet()).apply()
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+}
+
+/**
+ * Reminders that are set, as tiles on a two-column grid, soonest first. Yellow is next up; tap one for its details.
+ * Like home screen widgets, holding a tile shows a frame: drag it sideways to make the tile one column or both, and
+ * the others shift to fill the gaps.
+ */
 @Composable
 private fun ActiveTab(items: List<ReminderEntity>, places: List<PlaceEntity>, open: (ReminderEntity) -> Unit, deleteAll: () -> Unit) {
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val next = items.filter { it.status == ReminderEntity.STATUS_SCHEDULED || it.status == ReminderEntity.STATUS_SNOOZED }.minByOrNull { it.reminderAtEpochMillis }
-    LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
-        if (items.isEmpty()) item { Empty("No promises to keep", "Reminders you set show up here, soonest first. Tap New reminder to make one yourself.") }
-        // Two to a row, equally tall; a last one on its own fills the row.
-        items(items.chunked(2), key = { it.first().id }) { pair ->
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { reminder -> ReminderTile(reminder, places, isNext = reminder.id == next?.id, Modifier.weight(1f).fillMaxHeight()) { open(reminder) } }
+    var wide by remember { mutableStateOf(TileSizes.wide(context)) }
+    // The tile showing its resize frame, and how far it's been dragged: 0 is its size now, 1 the other size.
+    var resizing by remember { mutableStateOf<Long?>(null) }
+    var stretch by remember { mutableFloatStateOf(0f) }
+    fun setWide(id: Long, on: Boolean) {
+        wide = (if (on) wide + id else wide - id).intersect(items.map { it.id }.toSet())
+        TileSizes.save(context, wide)
+    }
+    BackHandler(enabled = resizing != null) { resizing = null }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val gap = 12.dp
+        val column = (maxWidth - 40.dp - gap) / 2
+        // How far a tile's edge moves between one column and two.
+        val span = with(LocalDensity.current) { (column + gap).toPx() }
+        LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(gap), modifier = Modifier.fillMaxSize()) {
+            if (items.isEmpty()) item { Empty("No promises to keep", "Reminders you set show up here, soonest first. Tap New reminder to make one yourself.") }
+            items(TileGrid.rows(items) { it.id in wide }, key = { it.first().id }) { row ->
+                Row(Modifier.animateItem().fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    row.forEachIndexed { index, reminder ->
+                        val isWide = reminder.id in wide
+                        val framed = resizing == reminder.id
+                        // While one tile of a pair is dragged wider, its neighbour gives up the room.
+                        val grow = if (framed) stretch else if (resizing == row.getOrNull(1 - index)?.id) -stretch else 0f
+                        val size = when {
+                            row.size == 2 -> Modifier.weight((1f + grow).coerceAtLeast(0.02f))
+                            isWide -> Modifier.width(column * 2 + gap - (column + gap) * grow)
+                            else -> Modifier.width(column + (column + gap) * grow)
+                        }
+                        if (row.size == 2 && 1f + grow < 0.1f) return@forEachIndexed
+                        // A narrow tile grows away from its column: the left one to the right, the right one to the left.
+                        val outward = if (index == 0) 1f else -1f
+                        val resize = if (!framed) Modifier else Modifier.pointerInput(reminder.id, isWide, index) {
+                            var dx = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { dx = 0f },
+                                onDragEnd = {
+                                    if (stretch > 0.5f) { setWide(reminder.id, !isWide); haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+                                    stretch = 0f
+                                },
+                                onDragCancel = { stretch = 0f }
+                            ) { change, amount ->
+                                change.consume()
+                                dx += amount
+                                stretch = ((if (isWide) abs(dx) else outward * dx) / span).coerceIn(0f, 1f)
+                            }
+                        }
+                        ReminderTile(
+                            reminder, places, isNext = reminder.id == next?.id, framed = framed, wide = isWide,
+                            modifier = size.fillMaxHeight().then(resize),
+                            open = { if (resizing != null) resizing = null else open(reminder) },
+                            startResize = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); stretch = 0f; resizing = reminder.id },
+                            toggleWide = { setWide(reminder.id, !isWide) }
+                        )
+                    }
+                }
             }
+            if (items.isNotEmpty()) item {
+                Text(
+                    if (resizing != null) "Drag the frame sideways to resize. Tap a tile when you're done." else "Hold a tile to make it wider or narrower.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (items.size > 1) item { DeleteAll("Delete all ${items.size} active reminders?", deleteAll) }
         }
-        if (items.size > 1) item { DeleteAll("Delete all ${items.size} active reminders?", deleteAll) }
     }
 }
 
 @Composable
-private fun ReminderTile(reminder: ReminderEntity, places: List<PlaceEntity>, isNext: Boolean, modifier: Modifier, open: () -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+private fun ReminderTile(
+    reminder: ReminderEntity, places: List<PlaceEntity>, isNext: Boolean, framed: Boolean, wide: Boolean, modifier: Modifier,
+    open: () -> Unit, startResize: () -> Unit, toggleWide: () -> Unit
+) {
     val off = reminder.status == ReminderEntity.STATUS_PAUSED
-    Column(
-        modifier = modifier.alpha(if (off) 0.65f else 1f).clip(RoundedCornerShape(28.dp))
+    val shape = RoundedCornerShape(28.dp)
+    Box(
+        modifier = modifier.alpha(if (off) 0.65f else 1f).clip(shape)
             .background(if (isNext) Pinky.Sunny else if (reminder.repeat != null) Pinky.Rose else Color.White)
-            .clickable(role = Role.Button, onClickLabel = "Open", onClick = open).heightIn(min = 150.dp).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .then(if (framed) Modifier.border(3.dp, Pinky.Ink, shape) else Modifier)
+            .combinedClickable(role = Role.Button, onClickLabel = "Open", onClick = open, onLongClickLabel = "Resize", onLongClick = startResize)
+            .semantics { customActions = listOf(CustomAccessibilityAction(if (wide) "Make narrow" else "Make wide") { toggleWide(); true }) }
+            .heightIn(min = 150.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(reminder.icon(places), contentDescription = null, tint = Pinky.Ink, modifier = Modifier.size(18.dp))
-            Text(reminder.shortWhen(places), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Pinky.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(reminder.icon(places), contentDescription = null, tint = Pinky.Ink, modifier = Modifier.size(18.dp))
+                Text(reminder.shortWhen(places), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Pinky.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(reminder.title, style = MaterialTheme.typography.titleMedium, color = Pinky.Ink, maxLines = if (wide) 2 else 3, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.weight(1f))
+            val about = when {
+                off -> "Switched off"
+                reminder.status == ReminderEntity.STATUS_SNOOZED -> "Snoozed"
+                reminder.contact.isNotBlank() -> "To ${reminder.contact}"
+                else -> "Just for you"
+            }
+            Text(about, style = MaterialTheme.typography.labelMedium, color = Pinky.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(reminder.title, style = MaterialTheme.typography.titleMedium, color = Pinky.Ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.weight(1f))
-        val about = when {
-            off -> "Switched off"
-            reminder.status == ReminderEntity.STATUS_SNOOZED -> "Snoozed"
-            reminder.contact.isNotBlank() -> "To ${reminder.contact}"
-            else -> "Just for you"
+        // The handles on the frame's sides, like a widget being resized.
+        if (framed) listOf(Alignment.CenterStart, Alignment.CenterEnd).forEach { side ->
+            Box(Modifier.align(side).padding(horizontal = 4.dp).size(width = 8.dp, height = 36.dp).clip(RoundedCornerShape(4.dp)).background(Pinky.Ink))
         }
-        Text(about, style = MaterialTheme.typography.labelMedium, color = Pinky.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -301,7 +413,8 @@ private fun FalseAlarmsTab(
     delete: (ReminderEntity) -> Unit,
     deleteAll: () -> Unit,
     export: (List<ReminderEntity>) -> Unit,
-    contribute: (List<ReminderEntity>) -> Unit
+    contribute: (List<ReminderEntity>) -> Unit,
+    addMissed: () -> Unit
 ) {
     var confirmExport by remember { mutableStateOf(false) }
     LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
@@ -315,6 +428,8 @@ private fun FalseAlarmsTab(
                 )
             }
         }
+        // The opposite mistake: a promise it didn't catch.
+        item { SoftButton("Paste a missed promise", addMissed, Modifier.fillMaxWidth(), color = Color.White) }
         items(items, key = { it.id }) { reminder ->
             PinkyCard(spacing = 4) {
                 Text("\u201C${reminder.message}\u201D", style = MaterialTheme.typography.titleMedium)
@@ -381,29 +496,32 @@ private fun DeleteAll(question: String, deleteAll: () -> Unit) {
     )
 }
 
-private fun ReminderEntity.placeName(places: List<PlaceEntity>): String? =
-    if (status == ReminderEntity.STATUS_PENDING_CONFIRMATION || status == ReminderEntity.STATUS_WAITING_FOR_PLACE) places.firstOrNull { it.id == placeId }?.name else null
+private val ReminderEntity.waitsForPlace get() =
+    placeId != 0L && (status == ReminderEntity.STATUS_PENDING_CONFIRMATION || status == ReminderEntity.STATUS_WAITING_FOR_PLACE)
+
+private fun ReminderEntity.placeName(places: List<PlaceEntity>): String? = if (waitsForPlace) places.firstOrNull { it.id == placeId }?.name else null
 
 private fun ReminderEntity.icon(places: List<PlaceEntity>): ImageVector {
     val place = placeName(places)
     return when {
         place != null -> PinkyIcons.forPlace(place)
+        waitsForPlace && placeId == ReminderEntity.HERE -> PinkyIcons.Pin
         repeat != null -> PinkyIcons.Repeat
         alarm -> PinkyIcons.Bell
         else -> PinkyIcons.Clock
     }
 }
 
-/** "When you reach Home", "Every day at 9:00 PM", "Tomorrow at 10 AM". */
+/** "When you reach Home", "When you leave here", "Every day at 9:00 PM", "Tomorrow at 10 AM". */
 private fun ReminderEntity.whenText(places: List<PlaceEntity>): String {
-    val place = placeName(places)
+    val place = if (waitsForPlace) placeWhen(placeName(places)) else null
     // A later start ("kal office pahunch ke") is stored as that day's midnight.
-    if (place != null) return "When you reach $place" + if (reminderAtEpochMillis > System.currentTimeMillis()) ", from " + day(reminderAtEpochMillis).replaceFirstChar { it.lowercase() } else ""
+    if (place != null) return place.replaceFirstChar { it.uppercase() } + if (reminderAtEpochMillis > System.currentTimeMillis()) ", from " + day(reminderAtEpochMillis).replaceFirstChar { it.lowercase() } else ""
     return repeat?.describe() ?: (day(reminderAtEpochMillis) + " at " + clock(reminderAtEpochMillis))
 }
 
 /** The same, short enough for a tile: "Home", "Tomorrow, 10 AM". */
-private fun ReminderEntity.shortWhen(places: List<PlaceEntity>): String = placeName(places)?.let { "At $it" } ?: "${day(reminderAtEpochMillis)}, ${clock(reminderAtEpochMillis)}"
+private fun ReminderEntity.shortWhen(places: List<PlaceEntity>): String = (if (waitsForPlace) placeShort(placeName(places)) else null) ?: "${day(reminderAtEpochMillis)}, ${clock(reminderAtEpochMillis)}"
 
 /** "Today", "Tomorrow", "Fri" within a week, "22 Dec", or "7 Dec 2027". */
 private fun day(epochMillis: Long): String {

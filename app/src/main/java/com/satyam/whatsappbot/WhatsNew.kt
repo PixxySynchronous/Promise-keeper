@@ -36,7 +36,10 @@ object WhatsNew {
                 "A new look, a new icon and an opening animation: two hands make a pinky promise. Tap the animation to skip it.",
                 "Simpler screens: tap an active reminder to see its details, change it or delete it. Settings are on one page, and the feature list and privacy check moved there.",
                 "Reminders at a place: save Gym, Home or Office with the pin button at the top, then write \"I'll do it once I reach gym\" or \"ghar pahunch ke karunga\". You're reminded when you get there.",
-                "New reminder and Edit can use a place instead of a time too.",
+                "Leaving works too: \"I'll call when I leave office\" or \"ghar se nikal ke karunga\" reminds you as you leave. \"When I leave\" on its own means wherever you are when you say it.",
+                "New reminder and Edit can use a place instead of a time too, for arriving or leaving.",
+                "Swiping a reminder away now counts as Done, so it no longer stays in the app.",
+                "Missed a promise? On False alarms, tap Paste a missed promise and paste the message. It's read like one Promise Keeper caught and goes to To review.",
                 "Places need location set to Allow all the time. It's checked only while a reminder is waiting for a place, and it never leaves your phone.",
                 "Payment apps: when you open a UPI or bank app, Promise Keeper now switches itself off, and a notification stays until you turn it back on. If your payment apps never complain, turn this off in Settings → Switch off for payment apps.",
                 "Fewer false alarms: \"6 baje uth ja\", \"ab utha hu\", \"fadd dunga\" and \"cuz ill\" are no longer taken as promises. \"ill\" meaning sick is told apart from \"I'll\"."

@@ -25,7 +25,9 @@ data class ReminderEntity(
      * The saved place ([PlaceEntity.id]) whose arrival triggers this reminder, or 0 for a time. While it waits for the
      * place, [reminderAtEpochMillis] is the earliest moment an arrival counts ("kal office pahunch ke").
      */
-    @ColumnInfo(defaultValue = "0") val placeId: Long = 0
+    @ColumnInfo(defaultValue = "0") val placeId: Long = 0,
+    /** Ring on leaving [placeId] instead of arriving. [placeId] is [HERE] for leaving wherever the user was. */
+    @ColumnInfo(defaultValue = "0") val leaving: Boolean = false
 ) {
     val repeat: Recurrence? get() = Recurrence.decode(recurrence)
 
@@ -46,5 +48,35 @@ data class ReminderEntity(
         const val STATUS_WAITING_FOR_PLACE = "WAITING_FOR_PLACE"
         /** matchedPhrase for reminders made with the app's New reminder button. */
         const val MADE_IN_APP = "made in app"
+        /** matchedPhrase for a promise the app missed, which the user pasted in. */
+        const val MISSED = "missed, added by you"
+        /** [placeId] for "when I leave": the area the user is in when it starts waiting. */
+        const val HERE = -1L
     }
+}
+
+/**
+ * "when you reach Gym", "when you leave Gym", "when you leave here", or null for a reminder at a time (or at a place
+ * that was deleted). [placeName] is the name of the saved place [ReminderEntity.placeId].
+ */
+fun ReminderEntity.placeWhen(placeName: String?): String? = when {
+    placeId == ReminderEntity.HERE -> "when you leave here"
+    placeId == 0L || placeName == null -> null
+    leaving -> "when you leave $placeName"
+    else -> "when you reach $placeName"
+}
+
+/** The same, short enough for a tile: "At Gym", "Leaving Gym", "Leaving here". */
+fun ReminderEntity.placeShort(placeName: String?): String? = when {
+    placeId == ReminderEntity.HERE -> "Leaving here"
+    placeId == 0L || placeName == null -> null
+    leaving -> "Leaving $placeName"
+    else -> "At $placeName"
+}
+
+/** What set the reminder off: "You're at Gym", "You left Gym", "You left". [placeName] is null for "here". */
+fun placeEvent(placeName: String?, leaving: Boolean): String = when {
+    !leaving -> "You're at $placeName"
+    placeName == null -> "You left"
+    else -> "You left $placeName"
 }

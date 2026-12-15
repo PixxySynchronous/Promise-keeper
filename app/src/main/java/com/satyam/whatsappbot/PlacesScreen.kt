@@ -83,7 +83,7 @@ fun PlacesScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "Save a place, then write \"I'll do it once I reach gym\" or \"ghar pahunch ke karunga\". You're reminded when you get there.",
+                "Save a place, then write \"I'll do it once I reach gym\" or \"ghar pahunch ke karunga\". You're reminded when you get there. Leaving works too: \"I'll call when I leave office\".",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (!status.ready) LocationCard(status, refreshStatus)

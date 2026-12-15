@@ -18,7 +18,9 @@ It understands **English, Hinglish and Hindi (Devanagari)**.
 
 **Make a reminder in the app:** tap **New reminder** to make a reminder yourself, either once or repeating every day, every week (on the days you pick), every month or every year. **Edit** on any reminder changes its time, makes it repeat or renames it.
 
-**Reminders at a place:** save places like Gym, Home or Office with the pin button at the top of the app. Then *"I'll do it once I reach gym"* or *"ghar pahunch ke karunga"* reminds you when you arrive. If you're already there, it waits for your next visit.
+**Reminders at a place:** save places like Gym, Home or Office with the pin button at the top of the app. Then *"I'll do it once I reach gym"* or *"ghar pahunch ke karunga"* reminds you when you arrive. If you're already there, it waits for your next visit. Leaving works too: *"I'll call when I leave office"* or *"ghar se nikal ke karunga"* reminds you as you leave, and *"when I leave"* on its own means wherever you are when you set it.
+
+**A promise it missed:** copy the message in WhatsApp, then on **False alarms** tap **Paste a missed promise**. It's read like one Promise Keeper caught, with its time or place, and goes to **To review**.
 
 **See everything it can do:** **Settings → What it can do** lists every feature, the installed version and what's new.
 

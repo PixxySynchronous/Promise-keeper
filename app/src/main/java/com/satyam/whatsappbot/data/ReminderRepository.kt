@@ -12,7 +12,7 @@ class ReminderRepository(context: Context) {
 
     fun insertPending(
         message: String, contact: String, matchedPhrase: String, reminderAt: LocalDateTime, title: String = message, alarm: Boolean = false,
-        recurrence: String = "", status: String = ReminderEntity.STATUS_PENDING_CONFIRMATION, placeId: Long = 0, onComplete: (ReminderEntity) -> Unit
+        recurrence: String = "", status: String = ReminderEntity.STATUS_PENDING_CONFIRMATION, placeId: Long = 0, leaving: Boolean = false, onComplete: (ReminderEntity) -> Unit
     ) {
         executor.execute {
             val reminder = ReminderEntity(
@@ -24,7 +24,8 @@ class ReminderRepository(context: Context) {
                 alarm = alarm,
                 recurrence = recurrence,
                 status = status,
-                placeId = placeId
+                placeId = placeId,
+                leaving = leaving
             )
             val saved = reminder.copy(id = dao.insert(reminder))
             onComplete(saved)
@@ -54,9 +55,9 @@ class ReminderRepository(context: Context) {
     fun updateAndSchedule(id: Long, title: String, alarm: Boolean, recurrence: String, timeMillis: Long, onComplete: () -> Unit = {}) =
         executor.execute { dao.updateAndSchedule(id, title, alarm, recurrence, timeMillis); onComplete() }
 
-    /** Sets a reminder to ring on arrival at its place, counting arrivals from [notBeforeMillis]. */
-    fun waitForPlace(id: Long, title: String, alarm: Boolean, placeId: Long, notBeforeMillis: Long, onComplete: () -> Unit = {}) =
-        executor.execute { dao.updateAndWaitForPlace(id, title, alarm, placeId, notBeforeMillis); onComplete() }
+    /** Sets a reminder to ring on arriving at (or [leaving]) its place, counting from [notBeforeMillis]. */
+    fun waitForPlace(id: Long, title: String, alarm: Boolean, placeId: Long, leaving: Boolean, notBeforeMillis: Long, onComplete: () -> Unit = {}) =
+        executor.execute { dao.updateAndWaitForPlace(id, title, alarm, placeId, leaving, notBeforeMillis); onComplete() }
 
     fun getPlaces(onComplete: (List<PlaceEntity>) -> Unit) = executor.execute { onComplete(placeDao.findAll()) }
 

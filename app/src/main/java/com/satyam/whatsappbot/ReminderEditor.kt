@@ -88,7 +88,7 @@ fun ReminderEditor(
     existing: ReminderEntity?,
     places: List<PlaceEntity>,
     openPlaces: () -> Unit,
-    save: (ReminderEntity?, String, LocalDateTime, Recurrence?, Boolean, Long) -> Unit,
+    save: (ReminderEntity?, String, LocalDateTime, Recurrence?, Boolean, PlaceChoice?) -> Unit,
     cancel: () -> Unit
 ) {
     val context = LocalContext.current
@@ -104,6 +104,7 @@ fun ReminderEditor(
         mutableStateOf(existing != null && existing.placeId != 0L && existing.status in setOf(ReminderEntity.STATUS_WAITING_FOR_PLACE, ReminderEntity.STATUS_PENDING_CONFIRMATION))
     }
     var placeId by remember { mutableStateOf(existing?.placeId ?: 0L) }
+    var leaving by remember { mutableStateOf(existing?.leaving ?: false) }
     // null means once.
     var frequency by remember { mutableStateOf(existingRepeat?.frequency) }
     var date by remember { mutableStateOf(maxOf(start.toLocalDate(), today)) }
@@ -128,6 +129,7 @@ fun ReminderEditor(
     // Weekly with no day picked has no next occurrence; Save stays disabled then.
     val first = if (repeat == null || (frequency == Recurrence.Frequency.WEEKLY && weekdays.isEmpty())) LocalDateTime.of(date, time) else repeat.next(now)
     val problem = when {
+        atPlace && leaving && placeId == ReminderEntity.HERE -> if (PlaceWatcher.hasBackgroundLocation(context)) null else "Allow location all the time under Places first."
         atPlace -> if (places.any { it.id == placeId }) null else "Pick a place."
         frequency == Recurrence.Frequency.WEEKLY && weekdays.isEmpty() -> "Pick at least one day."
         repeat == null && !first.isAfter(now) -> "That time has already passed. Pick a later time or date."
@@ -153,8 +155,13 @@ fun ReminderEditor(
             }
             Labelled("When") { Choices(listOf(false to "At a time", true to "At a place"), atPlace, { atPlace = it }, onBackground = true) }
             if (atPlace) {
-                Labelled("When I reach") {
-                    Chips { places.forEach { place -> Choice(place.name, placeId == place.id, { placeId = place.id }, onBackground = true) } }
+                Choices(listOf(false to "When I reach", true to "When I leave"), leaving, { leaving = it; if (!it && placeId == ReminderEntity.HERE) placeId = 0L }, onBackground = true)
+                Labelled(if (leaving) "Leave" else "Reach") {
+                    Chips {
+                        // "Here" is wherever the phone is when the reminder is saved.
+                        if (leaving) Choice("Here", placeId == ReminderEntity.HERE, { placeId = ReminderEntity.HERE }, onBackground = true)
+                        places.forEach { place -> Choice(place.name, placeId == place.id, { placeId = place.id }, onBackground = true) }
+                    }
                     SoftButton(if (places.isEmpty()) "Add your first place" else "Add or edit places", openPlaces, color = Color.White)
                 }
             } else {
@@ -198,7 +205,7 @@ fun ReminderEditor(
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             PinkButton(
-                "Save reminder", { save(existing, title.trim(), first, repeat, alarm, if (atPlace) placeId else 0L) },
+                "Save reminder", { save(existing, title.trim(), first, repeat, alarm, if (atPlace) PlaceChoice(placeId, leaving) else null) },
                 Modifier.fillMaxWidth(), enabled = title.isNotBlank() && problem == null, big = true
             )
         }
@@ -206,6 +213,9 @@ fun ReminderEditor(
     if (pickingDate) FutureDatePicker(date, today, { date = it; pickingDate = false }, { pickingDate = false })
     if (pickingTime) TimeDialog("Time", "", time, { time = it; pickingTime = false }, { pickingTime = false })
 }
+
+/** A reminder that waits for arriving at a saved place, or leaving one or [ReminderEntity.HERE]. */
+data class PlaceChoice(val placeId: Long, val leaving: Boolean)
 
 @Composable
 private fun Labelled(label: String, content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

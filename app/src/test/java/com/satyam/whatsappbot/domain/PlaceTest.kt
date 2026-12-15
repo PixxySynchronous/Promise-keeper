@@ -75,6 +75,10 @@ class PlaceTest {
     @Test
     fun aBareAtIsOnlyAPlaceWhenThereIsNoTime() {
         assertNull(place("I'll meet you at the gym at 5", hasTime = true))
+        assertNull(place("I'll be in the office at 5", hasTime = true))
+        listOf("ill do it in the gym", "I'll do it in gym", "will finish it in the office", "I'll call you from inside the college").forEach { assertNotNull(it, place(it)) }
+        // End to end: the place also makes it a promise.
+        listOf("ill do it in the gym", "I'll stretch in the gym").forEach { assertNotNull(it, RuleBasedCommitmentDetector().detect(it, atPlace = true)) }
         assertEquals("Office", place("kal office pahunch ke bhej dunga", hasTime = true))
     }
 
@@ -97,6 +101,41 @@ class PlaceTest {
         // Too close to call, or too vague a fix.
         assertEquals(ArrivalRule.Result.UNSURE, ArrivalRule.check(180f, 60f, 150, wasAway = true))
         assertEquals(ArrivalRule.Result.UNSURE, ArrivalRule.check(50f, 1500f, 150, wasAway = true))
+    }
+
+    private fun leaving(message: String) = PlaceMatcher.trigger(message, places, hasTime = false)?.takeIf { it.leaving }?.let { if (it.index == PlaceMatcher.HERE) "here" else places[it.index] }
+
+    @Test
+    fun findsTheSendersLeaving() {
+        mapOf(
+            "I'll call you when I leave office" to "Office", "will text once i leave the gym" to "Gym", "ill send it after leaving home" to "Home",
+            "I'll do it when I get out of college" to "College", "will call on my way back from office" to "Office", "I'll ping when I leave from office" to "Office",
+            "ghar se nikal ke call karunga" to "Home", "office se nikalte hi bhej dunga" to "Office", "gym se nikal kar msg karti hu" to "Gym",
+            "ofc se nikalke batata hu" to "Office", "घर से निकलकर फोन करूंगा" to "Home",
+            "I'll call you when I leave" to "here", "will text you once I leave for the station" to "here", "when i leave ill send it" to "here",
+            "I'll message on my way out" to "here", "nikalte hi call karta hu" to "here", "jab niklunga tab bata dunga" to "here",
+            "main nikal ke bhejta hu" to "here", "निकलते ही फोन करूंगी" to "here"
+        ).forEach { (message, expected) -> assertEquals(message, expected, leaving(message)) }
+    }
+
+    @Test
+    fun leavingIsNotEverythingWithLeaveInIt() {
+        listOf(
+            "I'll leave it on your desk", "leave me alone", "paise nikal ke dunga", "when you leave office call me", "will do it when I leave school",
+            "I'll leave a message for him", "once I reach gym I'll call", "ghar pahunch ke bhejta hu", "I'll do it before I leave"
+        ).forEach { assertNull(it, leaving(it)) }
+        // Arriving is the later step, so it wins.
+        assertEquals(PlaceMatcher.Trigger(places.indexOf("Home"), leaving = false), PlaceMatcher.trigger("once I leave office and reach home I'll call", places, false))
+        assertEquals(PlaceMatcher.Trigger(places.indexOf("Office"), leaving = false), PlaceMatcher.trigger("ghar se nikal ke office pahunch ke call karunga", places, false))
+    }
+
+    @Test
+    fun leavingNeedsHavingBeenInside() {
+        assertEquals(ArrivalRule.Leaving.INSIDE, ArrivalRule.leaving(20f, 15f, 150, wasInside = false))
+        assertEquals(ArrivalRule.Leaving.NOT_YET, ArrivalRule.leaving(900f, 50f, 150, wasInside = false))
+        assertEquals(ArrivalRule.Leaving.LEFT, ArrivalRule.leaving(900f, 50f, 150, wasInside = true))
+        // Near the edge, or a vague fix, isn't leaving yet.
+        assertEquals(ArrivalRule.Leaving.NOT_YET, ArrivalRule.leaving(250f, 120f, 150, wasInside = true))
     }
 
     @Test

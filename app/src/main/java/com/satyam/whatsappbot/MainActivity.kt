@@ -32,6 +32,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
     private val repository by lazy { ReminderRepository(this) }
@@ -135,6 +136,7 @@ class MainActivity : ComponentActivity() {
                     contributeFalseAlarms = ::contributeFalseAlarms,
                     saveReminder = ::saveReminder,
                     switchRepeating = ::switchRepeating,
+                    addMissed = ::addMissedPromise,
                     places = places,
                     locationReady = locationStatus.ready,
                     openPlaces = { showPlaces = true }
@@ -324,8 +326,8 @@ class MainActivity : ComponentActivity() {
     // next occurrence; a one-time one asks for a new time.
     private fun confirmReminder(suggested: ReminderEntity) {
         if (suggested.placeId != 0L) {
-            PlaceWatcher.askIfAlreadyThere(this, suggested.id)
-            repository.waitForPlace(suggested.id, suggested.title, suggested.alarm, suggested.placeId, suggested.reminderAtEpochMillis)
+            PlaceWatcher.startedWaiting(this, suggested.id)
+            repository.waitForPlace(suggested.id, suggested.title, suggested.alarm, suggested.placeId, suggested.leaving, suggested.reminderAtEpochMillis)
             NotificationManagerCompat.from(this).cancel(ReminderNotifications.confirmationNotificationId(suggested.id))
             return refreshReminders()
         }
@@ -342,9 +344,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /** From the reminder form: a new reminder made in the app ([existing] null), or an edit of any reminder. */
-    private fun saveReminder(existing: ReminderEntity?, title: String, first: LocalDateTime, repeat: Recurrence?, alarm: Boolean, placeId: Long) {
+    private fun saveReminder(existing: ReminderEntity?, title: String, first: LocalDateTime, repeat: Recurrence?, alarm: Boolean, place: PlaceChoice?) {
         timeEditing = null
-        if (placeId != 0L) return saveAtPlace(existing, title, alarm, placeId)
+        if (place != null) return saveAtPlace(existing, title, alarm, place.placeId, place.leaving)
         val millis = first.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val encoded = repeat?.encode().orEmpty()
         if (existing == null) {
@@ -370,13 +372,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun saveAtPlace(existing: ReminderEntity?, title: String, alarm: Boolean, placeId: Long) {
+    private fun saveAtPlace(existing: ReminderEntity?, title: String, alarm: Boolean, placeId: Long, leaving: Boolean) {
         if (existing == null) {
             repository.insertPending(
                 title, contact = "", ReminderEntity.MADE_IN_APP, LocalDateTime.now(), title = title, alarm = alarm,
-                status = ReminderEntity.STATUS_WAITING_FOR_PLACE, placeId = placeId
+                status = ReminderEntity.STATUS_WAITING_FOR_PLACE, placeId = placeId, leaving = leaving
             ) { saved ->
-                PlaceWatcher.askIfAlreadyThere(this, saved.id)
+                PlaceWatcher.startedWaiting(this, saved.id)
                 runOnUiThread { refreshReminders() }
             }
             return
@@ -387,10 +389,23 @@ class MainActivity : ComponentActivity() {
             cancel(ReminderNotifications.reminderNotificationId(existing.id))
         }
         // "Kal office pahunch ke" keeps waiting for tomorrow; anything else counts from now.
-        if (existing.status != ReminderEntity.STATUS_WAITING_FOR_PLACE || existing.placeId != placeId) PlaceWatcher.askIfAlreadyThere(this, existing.id)
+        val same = existing.status == ReminderEntity.STATUS_WAITING_FOR_PLACE && existing.placeId == placeId && existing.leaving == leaving
+        if (!same) PlaceWatcher.startedWaiting(this, existing.id)
         val now = System.currentTimeMillis()
         val notBefore = if (existing.placeId == placeId) maxOf(existing.reminderAtEpochMillis, now) else now
-        repository.waitForPlace(existing.id, title, alarm, placeId, notBefore) { runOnUiThread { refreshReminders() } }
+        repository.waitForPlace(existing.id, title, alarm, placeId, leaving, notBefore) { runOnUiThread { refreshReminders() } }
+    }
+
+    /**
+     * A promise the app didn't catch, pasted in by the user: read like a sent message into To review. Its matchedPhrase
+     * marks it as missed, so it can be found later to improve detection.
+     */
+    private fun addMissedPromise(message: String, contact: String) = thread {
+        val plan = MessageReminder.plan(this, message, MessageReminder.placeIn(this, message, MessageReminder.timeParser(this).parse(message, LocalDateTime.now()) != null))
+        repository.insertPending(
+            message, contact, ReminderEntity.MISSED, plan.time, alarm = ReminderSettings.alarmByDefault(this), recurrence = plan.repeat,
+            placeId = plan.place?.placeId ?: 0L, leaving = plan.place?.leaving ?: false
+        ) { runOnUiThread { refreshReminders() } }
     }
 
     // Off keeps the repeating reminder but cancels its alarm; on books the next occurrence from now.

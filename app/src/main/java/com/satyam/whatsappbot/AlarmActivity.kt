@@ -48,7 +48,7 @@ import java.util.Locale
  */
 class AlarmActivity : ComponentActivity() {
     private var reminder by mutableStateOf<ReminderEntity?>(null)
-    private var arrivedAt by mutableStateOf<String?>(null)
+    private var placeEvent by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,7 +72,7 @@ class AlarmActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
-                        arrivedAt?.let { "You're at $it!" } ?: LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())),
+                        placeEvent?.let { "$it!" } ?: LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())),
                         style = MaterialTheme.typography.displayMedium, color = Color.White
                     )
                     val to = reminder?.contact.orEmpty()
@@ -106,7 +106,7 @@ class AlarmActivity : ComponentActivity() {
     private fun load(intent: Intent) {
         val id = intent.getLongExtra(ReminderNotifications.EXTRA_REMINDER_ID, 0L)
         if (id == 0L) return finish()
-        arrivedAt = intent.getStringExtra(ReminderNotifications.EXTRA_ARRIVED_AT)
+        placeEvent = intent.getStringExtra(ReminderNotifications.EXTRA_PLACE_EVENT)
         ReminderRepository(this).get(id) { found -> runOnUiThread { if (found == null) finish() else reminder = found } }
     }
 

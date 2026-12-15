@@ -16,6 +16,23 @@ object ArrivalRule {
         else -> Result.UNSURE
     }
 
+    enum class Leaving { INSIDE, LEFT, NOT_YET }
+
+    /**
+     * For "when I leave office": leaving only counts after being seen inside, so a reminder set at home waits for the
+     * next time at the office. Leaving needs the whole error circle outside, so a vague fix doesn't ring it early.
+     */
+    fun leaving(distanceMeters: Float, accuracyMeters: Float, radiusMeters: Int, wasInside: Boolean): Leaving = when {
+        distanceMeters <= radiusMeters && accuracyMeters <= maxOf(radiusMeters, USABLE_ACCURACY) -> Leaving.INSIDE
+        distanceMeters - accuracyMeters > radiusMeters && wasInside -> Leaving.LEFT
+        else -> Leaving.NOT_YET
+    }
+
+    /** "When I leave" with no place: the area around the first clear fix after it's set. */
+    const val AREA_RADIUS = 300
+    /** A fix this vague can't mark where "here" is. */
+    const val AREA_ACCURACY = 200
+
     /** Looks often only when close and moving, so waiting days for a reminder costs little battery. */
     fun checkEveryMs(distanceMeters: Float, staying: Boolean): Long = when {
         staying -> 3 * MINUTE

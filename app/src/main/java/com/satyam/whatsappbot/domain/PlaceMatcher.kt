@@ -24,6 +24,52 @@ object PlaceMatcher {
             }
     }
 
+    /** Where a message's reminder rings: arriving at or leaving [index] in the place names, or leaving [HERE]. */
+    data class Trigger(val index: Int, val leaving: Boolean)
+
+    /**
+     * Arriving or leaving, whichever the message says. With both, a clear arrival wins, since it comes later ("once I
+     * leave office and reach home"), but a bare "from office" in "when I leave from office" is the leaving.
+     */
+    fun trigger(message: String, placeNames: List<String>, hasTime: Boolean): Trigger? {
+        val leave = findLeaving(message, placeNames)
+        val arrive = find(message, placeNames, hasTime)
+        return when {
+            leave == null -> arrive?.let { Trigger(it, leaving = false) }
+            arrive != null && find(message, placeNames, hasTime = true) != null -> Trigger(arrive, leaving = false)
+            else -> reachedNext(message, placeNames)?.let { Trigger(it, leaving = false) } ?: Trigger(leave, leaving = true)
+        }
+    }
+
+    /** "…leave office and reach home": the place reached after leaving. Only asked when the message also leaves. */
+    private fun reachedNext(message: String, placeNames: List<String>): Int? {
+        val text = normalize(message)
+        return placeNames.indices.sortedByDescending { placeNames[it].length }.firstOrNull { index ->
+            names(placeNames[index]).let {
+                it.isNotEmpty() && Regex("$EDGE(?:and|then|n)(?: then)? (?:reach(?:ing)?|get(?:ting)? to|go(?:ing)? to|come to|head to)(?: $DETERMINER)* ${pattern(it)}$END").containsMatchIn(text)
+            }
+        }
+    }
+
+    /**
+     * The index in [placeNames] of the place the sender says they'll leave ("when I leave office", "ghar se nikal ke"),
+     * [HERE] for leaving wherever they are now ("I'll call you when I leave", "nikalte hi bhejta hu"), or null.
+     * "When I leave work" without a saved Work is null, not [HERE]: the sender may not be at work yet.
+     */
+    fun findLeaving(message: String, placeNames: List<String>): Int? {
+        val text = normalize(message)
+        val order = placeNames.indices.sortedByDescending { placeNames[it].length }
+        order.firstOrNull { index -> names(placeNames[index]).let { it.isNotEmpty() && leaves(text, pattern(it)) } }?.let { return it }
+        return if (LEAVE_HERE.any { it.containsMatchIn(text) }) HERE else null
+    }
+
+    private fun leaves(text: String, place: String): Boolean = listOf(
+        "$EDGE$CONNECTOR(?: $SELF)?(?: (?:just|finally|have|am|will))? $LEAVE(?: from)?(?: $DETERMINER)* $place$END",
+        "${EDGE}on (?:my|the) way (?:out of|back from|home from)(?: $DETERMINER)* $place$END",
+        "$EDGE$place (?:se|sey|s) $HINGLISH_LEAVE$END",
+        "$EDGE$place से (?:निकल|निकलते)"
+    ).any { Regex(it).containsMatchIn(text) }
+
     /** One letter wrong, missing, extra or swapped in a word of 4+ letters that starts the same: "ghur", "gahr", "ofice". */
     private fun isTypoOf(word: String, name: String): Boolean {
         if (name.length < 4 || word.length < 3 || word[0] != name[0] || word == name || word in NOT_TYPOS) return false
@@ -44,7 +90,7 @@ object PlaceMatcher {
         val devanagari = "$place(?: (?:पर|में))? (?:पहुंच|पहुँच|जाकर|जाके|आकर|जाते ही|आते ही)"
         val patterns = listOf("$EDGE$english$END", "$EDGE$hinglish$END", "$EDGE$devanagari") +
             if (allowBareAt) listOf(
-                "$EDGE(?:at|from)(?: $DETERMINER)* $place$END",
+                "$EDGE(?:at|in|inside|from)(?: $DETERMINER)* $place$END",
                 // "college mein karunga", "office pe dekhta hu", "ghar se bhej dunga" (but not "ghar se nikal ke").
                 "$EDGE$place (?:mein|me|mei|main|mai|m|pe|par|p|pr|se(?! nik))$END"
             ) else emptyList()
@@ -77,6 +123,25 @@ object PlaceMatcher {
         "(?:p[auon]*h[auon]*|pa+u+n?)chh?(?: ?(?:ke|kar|kr|k)|t[ea] ?hi|ne (?:ke baad|pe|par)|u|unga|ungi|jau|jaun)?" +
         "|ja+ ?(?:ke|kar|ker|kr|k)|ja+te hi|ja+ne (?:ke baad|pe|par)|a+ ?(?:ke|kar|ker|kr|k)|a+te hi|a+ne (?:ke baad|pe|par)" +
         "|(?:ja|a)+[uo]+n?(?:ga|gi)? (?:tab|to|toh|tb|fir|phir))"
+
+    /** [findLeaving]'s answer for "wherever I am now". */
+    const val HERE = -1
+
+    private const val LEAVE = "(?:leave|leaving|left|get out of|getting out of|head out of|heading out of|step out of|walk out of|exit|exiting)"
+    private const val HINGLISH_LEAVE = "(?:nikal|nikl|nkl)(?: ?(?:ke|kar|kr|k)|te hi|te waqt|te time|ne ke baad|ne pe|unga|ungi|enge|ta hu|ti hu|ta hoon|ti hoon)?"
+
+    // Leaving with no place named. Only when what follows "leave" can't be a place: the end, "for office", "here",
+    // or the rest of the sentence ("when I leave I'll call"). "Nikal ke" alone also means "take out" ("paise nikal
+    // ke dunga"), so the Hinglish forms must start the message or follow "jab", "main" or "yahan se".
+    private val LEAVE_HERE = listOf(
+        "$EDGE$CONNECTOR(?: $SELF)?(?: (?:just|finally|am|will))? (?:leave|leaving|head out|step out|set off|head off)" +
+            "(?: from here| here| now| today| tonight| tomorrow)?(?: for [^ ]+| (?:i|we|then|and|n|will|call|text|message|msg|ping|send|tell)(?= |$)|$)",
+        "${EDGE}on (?:my|the) way out$END",
+        "(?:^|(?:^| )(?:jab|jaise hi|main|mai|yaha se|yahan se|idhar se) )(?:nikal|nikl)(?: ?(?:ke|kar|kr|k)|te hi|te waqt|te time|ne ke baad|ne pe)$END",
+        "${EDGE}jab(?: main| mai)? (?:nikal|nikl)(?:unga|ungi|enge|u|oon) (?:tab|to|toh|tb)$END",
+        "(?:^|(?:^| )(?:जब|जैसे ही|मैं|यहाँ से|यहां से) )निकल(?:कर|के|ते ही)",
+        "जब(?: मैं)? निकलूं?गा"
+    ).map(::Regex)
 
     // Real words one letter away from a place word.
     private val NOT_TYPOS = setOf("hope", "hole", "some", "horse", "word", "worm", "worn", "mouse", "ghat", "cool", "wok", "won")
