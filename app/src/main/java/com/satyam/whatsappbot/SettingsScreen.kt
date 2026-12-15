@@ -39,6 +39,8 @@ fun SettingsScreen(status: SetupStatus, refreshStatus: () -> Unit, openSetup: ()
     var alarm by remember { mutableStateOf(ReminderSettings.alarmByDefault(context)) }
     var time by remember { mutableStateOf(ReminderSettings.defaultTime(context)) }
     var pickingTime by remember { mutableStateOf(false) }
+    var snooze by remember { mutableStateOf(ReminderSettings.snoozeMinutes(context)) }
+    var pickingSnooze by remember { mutableStateOf(false) }
     var payments by remember { mutableStateOf(PaymentApps.isOn(context)) }
     val paymentApps = remember { PaymentApps.installedNames(context) }
     var updates by remember { mutableStateOf(UpdateReminder.isOn(context)) }
@@ -74,6 +76,9 @@ fun SettingsScreen(status: SetupStatus, refreshStatus: () -> Unit, openSetup: ()
                 SettingRow("Usual reminder time", "When you name a day but no time, like \"kal bhej dunga\"") {
                     SoftButton(time.format(DateTimeFormatter.ofPattern(if (time.minute == 0) "h a" else "h:mm a", Locale.getDefault())), { pickingTime = true })
                 }
+                SettingRow("Snooze for", "The Snooze button on reminders and alarms") {
+                    SoftButton(Snooze.label(snooze), { pickingSnooze = true })
+                }
             }
             PinkyCard {
                 val apps = if (paymentApps.isEmpty()) "a UPI or bank app" else "${paymentApps.joinToString(", ")} or a common bank app"
@@ -98,6 +103,19 @@ fun SettingsScreen(status: SetupStatus, refreshStatus: () -> Unit, openSetup: ()
         AccessibilityNudge.schedule(context)
         pickingTime = false
     }, { pickingTime = false })
+    if (pickingSnooze) AlertDialog(
+        onDismissRequest = { pickingSnooze = false },
+        title = { Text("Snooze for") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Snooze on a reminder also offers 1 hour and tomorrow. The alarm screen can pick a time too.", style = MaterialTheme.typography.bodyMedium)
+                Snooze.LENGTHS.chunked(3).forEach { row ->
+                    Choices(row.map { it to Snooze.label(it) }, snooze, { snooze = it; ReminderSettings.setSnoozeMinutes(context, it); pickingSnooze = false })
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { pickingSnooze = false }) { Text("Close") } }
+    )
     if (verifying) VerifyPrivacyDialog { verifying = false }
 }
 

@@ -44,6 +44,15 @@ object ReminderNotifications {
     // Channel sound can't change after creation, hence a separate channel for alarms.
     const val CHANNEL_ALARM = "alarm_v1"
     const val ACTION_SNOOZE_SHORT = "com.satyam.whatsappbot.action.SNOOZE_SHORT"
+    /** Snooze for [EXTRA_MINUTES]: the usual length, as it was when the notification was shown. */
+    const val ACTION_SNOOZE_USUAL = "com.satyam.whatsappbot.action.SNOOZE_USUAL"
+    const val ACTION_SNOOZE_TOMORROW = "com.satyam.whatsappbot.action.SNOOZE_TOMORROW"
+    /** Snooze until [EXTRA_UNTIL], from the alarm screen and the snooze menu. */
+    const val ACTION_SNOOZE_UNTIL = "com.satyam.whatsappbot.action.SNOOZE_UNTIL"
+    const val EXTRA_MINUTES = "minutes"
+    /** Turns a ringing reminder's notification into its snooze choices. */
+    const val ACTION_SNOOZE_MENU = "com.satyam.whatsappbot.action.SNOOZE_MENU"
+    const val EXTRA_UNTIL = "until"
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -113,8 +122,20 @@ object ReminderNotifications {
         NotificationManagerCompat.from(context).notify(confirmationNotificationId(reminder.id), builder.build())
     }
 
-    private fun body(reminder: ReminderEntity, placeEvent: String?) =
-        (if (placeEvent == null) "" else "$placeEvent. ") + reminder.message + reminder.toContact
+    /** The heading of a reminder going off: "call after class", "You're at Gym: send the video". */
+    private fun heading(reminder: ReminderEntity, placeEvent: String?) =
+        (if (placeEvent == null) "" else "$placeEvent: ") + reminder.title
+
+    /**
+     * Under the heading, who it's for ("To Riya"), or nothing for a reminder made in the app. A heading only shows
+     * one line, so a long one is written out in full when expanded.
+     */
+    private fun NotificationCompat.Builder.headingAndContact(heading: String, reminder: ReminderEntity) = apply {
+        val to = if (reminder.contact.isBlank()) null else "To ${reminder.contact}"
+        setContentTitle(heading)
+        setContentText(to)
+        if (heading.length > 38) setStyle(NotificationCompat.BigTextStyle().bigText(listOfNotNull(heading, to).joinToString("\n")))
+    }
 
     /** "today at 5 PM", "tomorrow at 10:30 AM", "Mon 21 Dec, 10 AM": short enough for the heading of a closed notification. */
     private fun shortTime(epochMillis: Long): String {
@@ -150,22 +171,25 @@ object ReminderNotifications {
         if (reminder.placeId == 0L) null else ReminderDatabase.get(context).placeDao().findAll().firstOrNull { it.id == reminder.placeId }?.name
 
     /** [placeEvent]: "You're at Gym" or "You left", when a place is what set it off. */
-    fun showReminder(context: Context, reminder: ReminderEntity, placeEvent: String? = null) {
+    /**
+     * Done and Snooze. [snoozing] shows the same notification with the snooze choices instead, after Snooze is tapped:
+     * 1 hour, the usual length from Settings, or tomorrow at the usual reminder time.
+     */
+    fun showReminder(context: Context, reminder: ReminderEntity, placeEvent: String? = null, snoozing: Boolean = false) {
         createChannels(context)
-        if (reminder.alarm) return showAlarm(context, reminder, placeEvent)
-        val body = body(reminder, placeEvent)
+        if (reminder.alarm) return showAlarm(context, reminder, placeEvent, snoozing)
+        val heading = heading(reminder, placeEvent)
         val done = action(context, ACTION_DONE, reminder.id, "Done")
         val notification = NotificationCompat.Builder(context, CHANNEL_REMINDER)
             .setSmallIcon(R.drawable.ic_stat_pk)
             .setColor(0xFFD61C74.toInt())
-            .setContentTitle(reminder.title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .headingAndContact(heading, reminder)
             .setAutoCancel(false)
-            .addAction(done)
+            // Showing the snooze choices isn't a new reminder, so it doesn't ring again.
+            .setOnlyAlertOnce(snoozing)
             // Swiping it away is the same as Done, so it doesn't stay behind in the app.
             .setDeleteIntent(done.actionIntent)
-            .addAction(action(context, ACTION_SNOOZE, reminder.id, "Snooze 1 hour"))
+            .apply { reminderActions(context, reminder.id, placeEvent, done, snoozing).forEach(::addAction) }
             .build()
         NotificationManagerCompat.from(context).notify(reminderNotificationId(reminder.id), notification)
     }
@@ -174,7 +198,7 @@ object ReminderNotifications {
      * Rings like an alarm clock: alarm sound at alarm volume, repeating (FLAG_INSISTENT) until Stop or Snooze, for at
      * most 10 minutes. On a locked phone the full-screen intent opens [AlarmActivity]; otherwise it shows as a heads-up.
      */
-    private fun showAlarm(context: Context, reminder: ReminderEntity, placeEvent: String?) {
+    private fun showAlarm(context: Context, reminder: ReminderEntity, placeEvent: String?, snoozing: Boolean) {
         val fullScreen = PendingIntent.getActivity(
             context,
             alarmRequestCode(reminder.id) + 1,
@@ -184,9 +208,8 @@ object ReminderNotifications {
         val notification = NotificationCompat.Builder(context, CHANNEL_ALARM)
             .setSmallIcon(R.drawable.ic_stat_pk)
             .setColor(0xFFD61C74.toInt())
-            .setContentTitle(reminder.title)
-            .setContentText(body(reminder, placeEvent))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body(reminder, placeEvent)))
+            .headingAndContact(heading(reminder, placeEvent), reminder)
+            .setOnlyAlertOnce(snoozing)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setFullScreenIntent(fullScreen, true)
@@ -194,8 +217,7 @@ object ReminderNotifications {
             .setOngoing(true)
             .setAutoCancel(false)
             .setTimeoutAfter(10 * 60 * 1000L)
-            .addAction(action(context, ACTION_DONE, reminder.id, "Stop"))
-            .addAction(action(context, ACTION_SNOOZE_SHORT, reminder.id, "Snooze 10 min"))
+            .apply { reminderActions(context, reminder.id, placeEvent, action(context, ACTION_DONE, reminder.id, "Stop"), snoozing).forEach(::addAction) }
             .build()
             .apply { flags = flags or Notification.FLAG_INSISTENT }
         NotificationManagerCompat.from(context).notify(reminderNotificationId(reminder.id), notification)
@@ -264,6 +286,27 @@ object ReminderNotifications {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         return NotificationCompat.Action.Builder(0, "Edit time", PendingIntent.getActivity(context, (id + ACTION_EDIT.hashCode()).toInt(), intent, pendingFlags())).build()
+    }
+
+    /**
+     * [done] and Snooze; after Snooze, "1 hour", the usual length ("10 min") unless that's an hour too, and "Tomorrow".
+     * Android allows 3 buttons.
+     */
+    private fun reminderActions(context: Context, id: Long, placeEvent: String?, done: NotificationCompat.Action, snoozing: Boolean): List<NotificationCompat.Action> {
+        fun broadcast(action: String, title: String, extras: Intent.() -> Unit) = NotificationCompat.Action.Builder(
+            0, title, PendingIntent.getBroadcast(
+                context, (id + action.hashCode()).toInt(),
+                Intent(context, ReminderActionReceiver::class.java).setAction(action).putExtra(EXTRA_REMINDER_ID, id).apply(extras), pendingFlags()
+            )
+        ).build()
+        // The place stays in the heading when the snooze choices are shown.
+        if (!snoozing) return listOf(done, broadcast(ACTION_SNOOZE_MENU, "Snooze") { putExtra(EXTRA_PLACE_EVENT, placeEvent) })
+        val minutes = ReminderSettings.snoozeMinutes(context)
+        return listOfNotNull(
+            action(context, ACTION_SNOOZE, id, "1 hour"),
+            if (minutes == 60) null else broadcast(ACTION_SNOOZE_USUAL, Snooze.label(minutes)) { putExtra(EXTRA_MINUTES, minutes) },
+            action(context, ACTION_SNOOZE_TOMORROW, id, "Tomorrow")
+        )
     }
 
     private fun pendingFlags() = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

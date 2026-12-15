@@ -61,7 +61,7 @@ class AlarmActivity : ComponentActivity() {
             PromiseKeeperTheme {
                 val pinkies = remember { Animatable(HOOKED) }
                 var kept by remember { mutableStateOf(false) }
-                // Kept: the pinkies shake once, then the screen closes.
+                // Done: the pinkies shake once, then the screen closes.
                 LaunchedEffect(kept) {
                     if (!kept) return@LaunchedEffect
                     pinkies.animateTo(SHAKEN, tween(650, easing = LinearEasing))
@@ -88,11 +88,8 @@ class AlarmActivity : ComponentActivity() {
                         onClick = { if (!kept) { send(ReminderNotifications.ACTION_DONE); kept = true } },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp), shape = RoundedCornerShape(32.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Pinky.Sunny, contentColor = Pinky.Ink)
-                    ) { Text("Kept it", style = MaterialTheme.typography.headlineSmall) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SoftButton("In 10 min", { send(ReminderNotifications.ACTION_SNOOZE_SHORT); finish() }, Modifier.weight(1f).heightIn(min = 56.dp), color = Color.White)
-                        SoftButton("In 1 hour", { send(ReminderNotifications.ACTION_SNOOZE); finish() }, Modifier.weight(1f).heightIn(min = 56.dp), color = Color.White)
-                    }
+                    ) { Text("Done", style = MaterialTheme.typography.headlineSmall) }
+                    SnoozeChoices({ until -> reminder?.let { Snooze.send(this@AlarmActivity, it.id, until) }; finish() }, color = Color.White, hint = Color.White)
                 }
             }
         }

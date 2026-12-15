@@ -78,6 +78,10 @@ class ReminderActionReceiver : BroadcastReceiver() {
                 }
                 pendingResult.finish()
             }
+            ReminderNotifications.ACTION_SNOOZE_MENU -> repository.get(id) { reminder ->
+                if (reminder != null) ReminderNotifications.showReminder(context, reminder, intent.getStringExtra(ReminderNotifications.EXTRA_PLACE_EVENT), snoozing = true)
+                pendingResult.finish()
+            }
             // Done/Stop on a repeating reminder only dismisses this ring; its next occurrence is already booked.
             ReminderNotifications.ACTION_DONE -> repository.get(id) { reminder ->
                 if (reminder?.repeat == null) {
@@ -87,11 +91,18 @@ class ReminderActionReceiver : BroadcastReceiver() {
                 NotificationManagerCompat.from(context).cancel(ReminderNotifications.reminderNotificationId(id))
                 pendingResult.finish()
             }
-            ReminderNotifications.ACTION_SNOOZE, ReminderNotifications.ACTION_SNOOZE_SHORT -> repository.get(id) { reminder ->
-                if (reminder != null) {
-                    // Alarms snooze for 10 minutes, notifications for an hour.
-                    val minutes = if (intent.action == ReminderNotifications.ACTION_SNOOZE_SHORT) 10L else 60L
-                    val snoozed = reminder.copy(reminderAtEpochMillis = System.currentTimeMillis() + minutes * 60 * 1000L)
+            ReminderNotifications.ACTION_SNOOZE, ReminderNotifications.ACTION_SNOOZE_SHORT, ReminderNotifications.ACTION_SNOOZE_USUAL,
+            ReminderNotifications.ACTION_SNOOZE_TOMORROW, ReminderNotifications.ACTION_SNOOZE_UNTIL -> repository.get(id) { reminder ->
+                val until = when (intent.action) {
+                    ReminderNotifications.ACTION_SNOOZE_USUAL -> Snooze.inMinutes(intent.getIntExtra(ReminderNotifications.EXTRA_MINUTES, ReminderSettings.snoozeMinutes(context)))
+                    ReminderNotifications.ACTION_SNOOZE_TOMORROW -> Snooze.tomorrow(context)
+                    ReminderNotifications.ACTION_SNOOZE_UNTIL -> intent.getLongExtra(ReminderNotifications.EXTRA_UNTIL, 0L)
+                    // From notifications shown before snoozing could be set: 10 minutes on alarms, an hour otherwise.
+                    ReminderNotifications.ACTION_SNOOZE_SHORT -> Snooze.inMinutes(10)
+                    else -> Snooze.inMinutes(60)
+                }
+                if (reminder != null && until > System.currentTimeMillis()) {
+                    val snoozed = reminder.copy(reminderAtEpochMillis = until)
                     if (ReminderNotifications.schedule(context, snoozed)) {
                         repository.markSnoozed(id, snoozed.reminderAtEpochMillis)
                         NotificationManagerCompat.from(context).cancel(ReminderNotifications.reminderNotificationId(id))
