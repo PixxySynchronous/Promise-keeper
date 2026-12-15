@@ -38,11 +38,13 @@ object WhatsNew {
                 "Reminders at a place: save Gym, Home or Office with the pin button at the top, then write \"I'll do it once I reach gym\" or \"ghar pahunch ke karunga\". You're reminded when you get there.",
                 "Leaving works too: \"I'll call when I leave office\" or \"ghar se nikal ke karunga\" reminds you as you leave. \"When I leave\" on its own means wherever you are when you say it.",
                 "New reminder and Edit can use a place instead of a time too, for arriving or leaving.",
+                "Up late? Until 6 AM, \"tomorrow\" means the day that just started: at 3 AM, \"tomorrow 5 pm\" is 5 PM today. Change the hour in Settings → New day starts at.",
                 "Swiping a reminder away now counts as Done, so it no longer stays in the app.",
                 "Snooze your way: tap Snooze on a reminder for 1 hour, your own length (set it in Settings → Snooze for) or tomorrow. The alarm screen can also pick a time.",
                 "Missed a promise? On False alarms, tap Paste a missed promise and paste the message. It's read like one Promise Keeper caught and goes to To review.",
                 "Places need location set to Allow all the time. It's checked only while a reminder is waiting for a place, and it never leaves your phone.",
-                "Payment apps: when you open a UPI or bank app, Promise Keeper now switches itself off, and a notification stays until you turn it back on. If your payment apps never complain, turn this off in Settings → Switch off for payment apps.",
+                "Payment apps: when you open a UPI or bank app, Promise Keeper now switches itself off, and a notification stays until you turn it back on. If your payment apps never complain, turn this off in Settings → Switch off for payment apps. Bank app not found? Tick it in Settings → Payment apps.",
+                "No \"I\" needed: \"will finish it by friday\" and \"gonna call her at 6\" are promises too.",
                 "Fewer false alarms: \"6 baje uth ja\", \"ab utha hu\", \"fadd dunga\" and \"cuz ill\" are no longer taken as promises. \"ill\" meaning sick is told apart from \"I'll\"."
             )
         ),

@@ -19,12 +19,44 @@ object PaymentApps {
         WhatsappAccessibilityService.refreshWatchedApps()
     }
 
-    /** Every installed app that can pay a UPI link, plus known UPI and bank apps. */
-    fun packages(context: Context): Set<String> = (installedUpiApps(context).map { it.first } + KNOWN).toSet() - NOT_PAYMENT_FIRST
+    /** Every installed app that can pay a UPI link, plus known UPI and bank apps and the ones the user marked. */
+    fun packages(context: Context): Set<String> =
+        (installedUpiApps(context).map { it.first } + KNOWN - NOT_PAYMENT_FIRST + marked(context)).toSet() - unmarked(context)
 
-    /** Names of the installed UPI apps, for Settings. */
-    fun installedNames(context: Context): List<String> =
-        installedUpiApps(context).filter { it.first !in NOT_PAYMENT_FIRST }.map { it.second }.distinct().sorted()
+    /** Apps the user added ("my bank app wasn't found") or removed ("this one works fine next to Promise Keeper"). */
+    private const val KEY_MARKED = "payment_apps_marked"
+    private const val KEY_UNMARKED = "payment_apps_unmarked"
+    private fun marked(context: Context): Set<String> = prefs(context).getStringSet(KEY_MARKED, emptySet())!!
+    private fun unmarked(context: Context): Set<String> = prefs(context).getStringSet(KEY_UNMARKED, emptySet())!!
+
+    fun setPayment(context: Context, packageName: String, payment: Boolean) {
+        val add = if (payment) KEY_MARKED else KEY_UNMARKED
+        val remove = if (payment) KEY_UNMARKED else KEY_MARKED
+        prefs(context).edit()
+            .putStringSet(add, prefs(context).getStringSet(add, emptySet())!! + packageName)
+            .putStringSet(remove, prefs(context).getStringSet(remove, emptySet())!! - packageName)
+            .apply()
+        WhatsappAccessibilityService.refreshWatchedApps()
+    }
+
+    data class App(val packageName: String, val name: String, val payment: Boolean)
+
+    /** Every app with a launcher icon, payment apps first, for the "Payment apps" list in Settings. */
+    fun launchableApps(context: Context): List<App> {
+        val manager = context.packageManager
+        val payments = packages(context)
+        return manager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .map { it.activityInfo.packageName to it.activityInfo.applicationInfo.loadLabel(manager).toString() }
+            .filter { it.first != context.packageName && it.first !in WHATSAPP }
+            .distinctBy { it.first }
+            .map { App(it.first, it.second, it.first in payments) }
+            .sortedWith(compareBy({ !it.payment }, { it.name.lowercase() }))
+    }
+
+    /** Names of the installed apps Promise Keeper switches off for, for Settings. */
+    fun installedPaymentNames(context: Context): List<String> = launchableApps(context).filter { it.payment }.map { it.name }
+
+    private val WHATSAPP = setOf("com.whatsapp", "com.whatsapp.w4b")
 
     private fun installedUpiApps(context: Context): List<Pair<String, String>> {
         val manager = context.packageManager

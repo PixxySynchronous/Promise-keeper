@@ -121,6 +121,11 @@ COMMITMENTS = {
         "kal bhej ta hu", "abhi bhej ti hu", "bata ta hu thodi der me", "kal kar ta hu pakka", "send kar unga kal",
         "shaam ko bhej unga", "dekh ke bata ti hu", "5 min me bhej ta hoon",
         "agle hafte bhej dunga", "agle week bata dungi", "next week tak kar dunga", "agle hafte call karta hu",
+        # Reported in a false-alarm export (1.4.3) but really promises, with variations.
+        "20 min mei pochunga", "10 min mei puchunga", "20 min me puch ke batata hu", "aadhe ghante mei pochunga",
+        "kal pochunga usse", "shaam ko puchungi", "thodi der mei pooch lunga",
+        "Thik bhej fir\nYe to kardunga", "thik hai bhej, ye to kar dunga", "bhej de fir, ye main kar dunga",
+        "acha bhej, ye toh kr dungi", "ok bhej fir ye kardunga", "theek bhej, ye ho jayega mujhse",
     ],
     "hindi": [
         "कल भेज दूंगा", "कल भेज दूंगी", "कल तक कर दूंगा", "कल तक कर दूंगी", "मैं भेज दूंगा", "मैं भेज दूंगी",
@@ -186,6 +191,21 @@ NON_COMMITMENTS = {
         "i thought placement ho gaya", "I thought you got placed", "i thot exam khatam ho gaya", "i thought wo aa gaya", "mujhe laga placed ho gaya",
         # Punjabi lines and lyrics
         "mai punjabi munda", "mai jatt da putt", "mai teri fan ho gayi", "mai sher hu sher",
+        # Export from 1.4.3 (December 2026): present-continuous Hinglish, past tense, refusals and complaints.
+        "No today softcopy", "no softcopy today bro", "no hardcopy today", "nope today online only", "no class today bro",
+        "bata raha hu order aayega", "bas bata rahi hu ki parcel aayega", "bata raha hu ki wo aayega kal",
+        "keh raha hu delivery aaj hogi", "bol raha hu ki result aayega",
+        "No I have to take my dog to the vet", "no bro I have to go to my cousin's wedding", "can't, I have to study",
+        "nah I have to take mom to the doctor", "no I have work", "sorry I have to babysit today",
+        "I completed 10 episodes of one piece", "i completed 5 levels", "I finished 3 chapters today", "watched 10 eps of naruto",
+        "I completed 20 problems on leetcode", "i did 50 pushups",
+        "piche ka sab bhul raha hu", "sab bhool rahi hu", "formula bhul gaya hu", "naam bhul raha hu uska", "kuch yaad nahi aa raha",
+        "Dekhta hu\nAbhi mod 2 se start kar raha hu", "abhi chapter 3 se start kar raha hu", "abhi padh raha hu",
+        "abhi module 1 kar rahi hu", "abhi lecture dekh raha hu", "abhi shuru kiya hai",
+        "chole bhature lene aaya hu", "samosa lene aayi hu", "doodh lene aaya hu", "dawai lene aaya hu market",
+        "khana khane aaye hai", "movie dekhne aaya hu",
+        "Bhai acc hi nhi ban raha\nMobile otp mai dikkat", "account nahi ban raha", "otp nahi aa raha bhai",
+        "login nahi ho raha", "app khul hi nahi raha", "payment fail ho raha hai", "net nahi chal raha",
     ],
     # The reported messages themselves, except "I'll ..." ones (a promise, even as a joke) and those only a rule can tell apart.
     "reported": [
@@ -199,6 +219,13 @@ NON_COMMITMENTS = {
         "Aunties ke beech mai chair utha kar",
         "I going to humayu tomb",
         "I thot placed hogaaya",
+        "No today softcopy nigga",
+        "Bata raha hu ki order ayega",
+        "No I have to take my dawg to vet",
+        "I completed 10 episodes of masturbating",
+        "Piche ka sara bhul raha hu",
+        "Chole bhature lene aya hu",
+        "Bhai acc hi nhi ban Raha \nMobile otp mai dikkat",
     ],
     "questions_and_requests": [
         "can you send it?", "will you share it?", "send me the file", "share this with me", "did you send it",

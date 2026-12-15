@@ -15,7 +15,12 @@ data class DefaultTimes(
     val morning: LocalTime = LocalTime.of(9, 30),
     val evening: LocalTime = LocalTime.of(18, 0),
     val afternoon: LocalTime = LocalTime.of(14, 0),
-    val noTimeDelayHours: Long = 2
+    val noTimeDelayHours: Long = 2,
+    /**
+     * Until this time, "tomorrow" and "kal" mean the day that just started: at 3 AM, "tomorrow 5 pm" is 5 PM today,
+     * since for the sender it's still tonight. Midnight switches this off. User-adjustable.
+     */
+    val newDayAt: LocalTime = LocalTime.of(6, 0)
 )
 
 data class ParsedTime(
@@ -67,8 +72,16 @@ class TimeParser(private val defaults: DefaultTimes = DefaultTimes()) {
         .replace(Regex("\\b(\\d{1,2}(?::\\d{2})?)\\s*(?:baje|bje|baj|bajey|bajay|baaje|bajje)\\b"), "$1 baje")
         .replace(Regex("\\b(\\d{1,2}(?::\\d{2})?)\\s*बजे"), "$1 baje")
 
-    /** 1 for tomorrow/kal (unless kal is about the past), 2 for parso, 0 for today/aaj, null if no day word. */
-    private fun dayOffset(text: String): Long? = when {
+    /**
+     * Days from [now] to the day the message names: 1 for tomorrow/kal (unless kal is about the past), 2 for parso,
+     * 0 for today/aaj, null if no day word. One less for tomorrow and parso late at night (see [DefaultTimes.newDayAt]).
+     */
+    private fun dayOffset(text: String, now: LocalDateTime): Long? = namedDayOffset(text)?.let { named ->
+        if (named > 0 && now.toLocalTime().isBefore(defaults.newDayAt)) named - 1 else named
+    }
+
+    /** The day word itself: 1 for tomorrow/kal, 2 for parso, 0 for today/aaj, null if none. */
+    private fun namedDayOffset(text: String): Long? = when {
         Regex("\\bparso\\b").containsMatchIn(text) -> 2
         Regex("\\btomorrow\\b").containsMatchIn(text) -> 1
         Regex("\\bkal\\b").containsMatchIn(text) && isFutureKal(text) -> 1
@@ -329,10 +342,11 @@ class TimeParser(private val defaults: DefaultTimes = DefaultTimes()) {
 
     private fun parseClock(text: String, now: LocalDateTime): ParsedTime? {
         val rawClock = extractClock(text) ?: return null
-        val offset = dayOffset(text) ?: 0
+        val offset = dayOffset(text, now) ?: 0
         val date = now.toLocalDate().plusDays(offset)
-        // "5" said at 2 PM today means 5 PM; on another day use the future-day rule instead ("kal 10 baje" is 10 AM).
-        val time = if (offset == 0L) adjustAmbiguousClock(rawClock, now).first else futureDayTime(rawClock)
+        // "5" said at 2 PM today means 5 PM; for a named later day use the future-day rule instead ("kal 10 baje" is
+        // 10 AM), also when it's late at night and that day is the one that just started.
+        val time = if ((namedDayOffset(text) ?: 0) == 0L) adjustAmbiguousClock(rawClock, now).first else futureDayTime(rawClock)
         val adjustedDate = if (date == now.toLocalDate() && time.isBefore(now.toLocalTime())) date.plusDays(1) else date
         return ParsedTime(LocalDateTime.of(adjustedDate, time), rawClock.second, usedDefault = false)
     }
@@ -349,8 +363,8 @@ class TimeParser(private val defaults: DefaultTimes = DefaultTimes()) {
 
     private fun parseNamedDefault(text: String, now: LocalDateTime): ParsedTime? {
         // Tomorrow / day after: a part-of-day word sets the time ("kal subah", "tomorrow evening"), else the default.
-        val offset = dayOffset(text)
-        if (offset != null && offset > 0) {
+        val offset = dayOffset(text, now)
+        if (offset != null && (namedDayOffset(text) ?: 0) > 0) {
             val partOfDay = when {
                 Regex("\\b(tonight|night|raat)\\b").containsMatchIn(text) -> defaults.tonight
                 Regex("\\b(eod|end of day)\\b").containsMatchIn(text) -> defaults.eod
@@ -359,7 +373,7 @@ class TimeParser(private val defaults: DefaultTimes = DefaultTimes()) {
                 Regex("\\b(afternoon|dopahar|dopeher|dophar|dupahar|dopher)\\b").containsMatchIn(text) -> defaults.afternoon
                 else -> null
             }
-            return ParsedTime(LocalDateTime.of(now.toLocalDate().plusDays(offset), partOfDay ?: defaults.day), if (offset == 2L) "parso" else "tomorrow", true)
+            return ParsedTime(LocalDateTime.of(now.toLocalDate().plusDays(offset), partOfDay ?: defaults.day), if (namedDayOffset(text) == 2L) "parso" else "tomorrow", true)
         }
         // Checked before "today" so "aaj raat" is not read as plain "aaj".
         val tonight = Regex("\\b(tonight|aaj raat|raat)\\b").find(text)

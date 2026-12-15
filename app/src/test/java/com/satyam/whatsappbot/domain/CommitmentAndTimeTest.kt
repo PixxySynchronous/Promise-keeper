@@ -172,6 +172,27 @@ class CommitmentAndTimeTest {
     }
 
     @Test
+    fun promisesWithoutTheIAreStillPromises() {
+        val rules = RuleBasedCommitmentDetector()
+        listOf("will finish it by friday", "will be there at 8", "ok will study tonight", "gonna call her at 6",
+            "going to do it tomorrow", "shall do it tomorrow", "will wake up at 6", "Hmm\nwill send it by 6")
+            .forEach { assertNotNull("Expected match: $it", rules.detect(it)) }
+        listOf("will u come tomorrow", "will you be there at 8", "gonna rain tomorrow", "Priya will call tomorrow",
+            "the shop will open at 10", "will try tomorrow", "going to the mall tomorrow", "shall we meet tomorrow", "gonna be late today")
+            .forEach { assertNull("Expected no match: $it", rules.detect(it)) }
+    }
+
+    @Test
+    fun excusesAndOtherLinesTimesAreNotPromises() {
+        val rules = RuleBasedCommitmentDetector()
+        listOf("No I have to take my dawg to vet", "sorry I have to babysit today", "nah bro I need to study",
+            "Dekhta hu\nAbhi mod 2 se start kar raha hu")
+            .forEach { assertNull("Expected no match: $it", rules.detect(it)) }
+        listOf("I have to take my dog to the vet tomorrow", "Ok\nkal karta hu", "Thik bhej fir\nYe to kardunga", "20 min mei pochunga")
+            .forEach { assertNotNull("Expected match: $it", rules.detect(it)) }
+    }
+
+    @Test
     fun presentTenseWithATimeIsAPromiseInAnyCapitalisation() {
         val rules = RuleBasedCommitmentDetector()
         listOf("kal karta hu", "Kal karta hu", "KAL KARTA HU", "kal shaam ko karti hu", "parso bhejta hoon", "10 min mein karta hu")
@@ -390,5 +411,23 @@ class CommitmentAndTimeTest {
             "call maar dunga", "kal message maar dunga", "subah 6 baje uth jaunga", "kal bhej dunga", "my boss said it's urgent so I'll finish it today",
             "ghar aaya hu, kal bhej dunga"
         ).forEach { assertFalse(it, detector.rejects(it)) }
+    }
+
+    @Test
+    fun lateAtNightTomorrowIsTheDayThatJustStarted() {
+        val parser = TimeParser()
+        val threeAm = LocalDateTime.of(2026, 10, 19, 3, 0)
+        // Said at 3 AM on the 19th, still "tonight" for the sender: tomorrow is the 19th.
+        assertEquals(LocalDateTime.of(2026, 10, 19, 17, 0), parser.parse("I'll do it tomorrow 5 pm", threeAm)!!.dateTime)
+        assertEquals(LocalDateTime.of(2026, 10, 19, 21, 0), parser.parse("I'll do it tomorrow at night", threeAm)!!.dateTime)
+        assertEquals(LocalDateTime.of(2026, 10, 19, 10, 0), parser.parse("kal bhej dunga", threeAm)!!.dateTime)
+        assertEquals(LocalDateTime.of(2026, 10, 19, 17, 0), parser.parse("kal 5 baje karunga", threeAm)!!.dateTime)
+        assertEquals(LocalDateTime.of(2026, 10, 20, 10, 0), parser.parse("parso bhej dunga", threeAm)!!.dateTime)
+        // From 6 AM it's a new day again.
+        assertEquals(LocalDateTime.of(2026, 10, 20, 17, 0), parser.parse("I'll do it tomorrow 5 pm", LocalDateTime.of(2026, 10, 19, 6, 0))!!.dateTime)
+        // Other words are unchanged: today, and a time later tonight.
+        assertEquals(LocalDateTime.of(2026, 10, 19, 17, 0), parser.parse("aaj 5 pm karunga", threeAm)!!.dateTime)
+        // Midnight switches it off: tomorrow is always the next date.
+        assertEquals(LocalDateTime.of(2026, 10, 20, 17, 0), TimeParser(DefaultTimes(newDayAt = java.time.LocalTime.MIDNIGHT)).parse("I'll do it tomorrow 5 pm", threeAm)!!.dateTime)
     }
 }

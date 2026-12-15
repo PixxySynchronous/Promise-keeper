@@ -11,11 +11,16 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
-    <!-- Finds the installed UPI apps, so Promise Keeper can switch itself off when one opens. -->
+    <!-- Finds the installed UPI apps, so Promise Keeper can switch itself off when one opens, and lists apps with a
+         launcher icon so a bank app it missed can be marked as a payment app in Settings. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="upi" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
     <application

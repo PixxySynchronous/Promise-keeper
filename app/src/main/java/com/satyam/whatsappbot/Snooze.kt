@@ -27,14 +27,25 @@ import java.util.Locale
 
 /** Snoozing: the user's usual snooze length, 1 hour, tomorrow at the usual reminder time, or a time they pick. */
 object Snooze {
-    /** The lengths offered in Settings. */
-    val LENGTHS = listOf(5, 10, 15, 30, 60, 120)
+    /** The units of the snooze length in Settings, in minutes, with the largest number each goes up to. */
+    enum class Unit(val minutes: Int, val max: Int, val singular: String, val plural: String) {
+        MINUTES(1, 59, "minute", "minutes"), HOURS(60, 23, "hour", "hours"), DAYS(24 * 60, 30, "day", "days")
+    }
 
-    /** "10 min", "1 hour", "2 hours". */
-    fun label(minutes: Int): String = when {
-        minutes < 60 -> "$minutes min"
-        minutes == 60 -> "1 hour"
-        else -> "${minutes / 60} hours"
+    /** [minutes] as a number of its largest whole unit: 90 is 90 minutes, 120 is 2 hours, 2880 is 2 days. */
+    fun split(minutes: Int): Pair<Int, Unit> {
+        val unit = Unit.entries.last { minutes % it.minutes == 0 && minutes / it.minutes >= 1 }
+        return minutes / unit.minutes to unit
+    }
+
+    /** "10 min", "1 hour", "2 hours", "3 days". */
+    fun label(minutes: Int): String {
+        val (count, unit) = split(minutes)
+        return when {
+            unit == Unit.MINUTES -> "$count min"
+            count == 1 -> "1 ${unit.singular}"
+            else -> "$count ${unit.plural}"
+        }
     }
 
     fun inMinutes(minutes: Int): Long = System.currentTimeMillis() + minutes * 60_000L

@@ -29,9 +29,9 @@ object ArrivalRule {
     }
 
     /** "When I leave" with no place: the area around the first clear fix after it's set. */
-    const val AREA_RADIUS = 300
+    const val AREA_RADIUS = 150
     /** A fix this vague can't mark where "here" is. */
-    const val AREA_ACCURACY = 200
+    const val AREA_ACCURACY = 100
 
     /** Looks often only when close and moving, so waiting days for a reminder costs little battery. */
     fun checkEveryMs(distanceMeters: Float, staying: Boolean): Long = when {

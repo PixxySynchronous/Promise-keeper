@@ -9,6 +9,9 @@ object ReminderSettings {
     private const val KEY_DEFAULT_MINUTE_OF_DAY = "default_minute_of_day"
     private const val KEY_ALARM_BY_DEFAULT = "alarm_by_default"
     private const val KEY_SNOOZE_MINUTES = "snooze_minutes"
+    private const val KEY_NEW_DAY_HOUR = "new_day_hour"
+    /** The hours offered for "New day starts at"; 0 (midnight) switches it off. */
+    val NEW_DAY_HOURS = listOf(0, 3, 4, 5, 6, 7)
     val DEFAULT_TIME: LocalTime = LocalTime.of(10, 0)
 
     /** Time used when a message names a day but no time ("kal bhej dunga", "by fri"). */
@@ -32,6 +35,14 @@ object ReminderSettings {
 
     fun setSnoozeMinutes(context: Context, minutes: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_SNOOZE_MINUTES, minutes).apply()
+    }
+
+    /** Until this time, "tomorrow" means the day that just started. See [com.satyam.whatsappbot.domain.DefaultTimes.newDayAt]. */
+    fun newDayAt(context: Context): LocalTime =
+        LocalTime.of(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_NEW_DAY_HOUR, 6), 0)
+
+    fun setNewDayHour(context: Context, hour: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_NEW_DAY_HOUR, hour).apply()
     }
 
     fun setDefaultTime(context: Context, time: LocalTime) {

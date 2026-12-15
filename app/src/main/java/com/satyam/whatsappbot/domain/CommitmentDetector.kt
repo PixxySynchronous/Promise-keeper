@@ -32,7 +32,7 @@ class RuleBasedCommitmentDetector(
         val phrase = phrases.firstOrNull { normalized.contains(normalize(it)) }
             ?: SELF_TODO.find(normalized)?.value?.trim()
             // Hinglish uses the present for the near future: "kal karta hu", "5 baje bhejti hu".
-            ?: FIRST_PERSON_PRESENT.find(normalized)?.takeIf { hasClockOrDate }?.value
+            ?: FIRST_PERSON_PRESENT.find(normalized)?.takeIf { hasClockOrDate && (atPlace || presentHasItsOwnTime(message)) }?.value
             // Any first-person future verb with any time: "subah rakhlunga", "shaam ko le jaungi", "kal nikalunga",
             // "1 o clock call karunga", or a repeat or Hindi weekday: "har somvar mandir jaunga".
             ?: HINGLISH_OWN_FUTURE.find(normalized)
@@ -41,6 +41,10 @@ class RuleBasedCommitmentDetector(
             // day at 10 am", "I'm going to call you at 5". Someone else's "will" was already rejected above.
             ?: ENGLISH_OWN_FUTURE.find(normalized)
                 ?.takeIf { hasClockOrDate || parsed != null || REPEAT_OR_HINDI_DAY.containsMatchIn(normalized) }?.value
+            // Chat English leaves out the "I": "will finish it by friday", "ok gonna call her at 6". Only at the start of
+            // the message or a line, so "Priya will" and "it's going to rain" don't count.
+            ?: message.lines().firstNotNullOfOrNull { SUBJECTLESS_FUTURE.find(normalize(it)) }
+                ?.takeIf { hasClockOrDate || parsed != null || REPEAT_OR_HINDI_DAY.containsMatchIn(normalized) }?.value?.trim()
             // Hinglish to-dos with a time or repeat: "daily leetcode karna hai", "kal bank jaana hai".
             ?: HINGLISH_TODO.find(normalized)
                 ?.takeIf { isHinglishToDo(normalized) && (hasClockOrDate || parsed != null || REPEAT_OR_HINDI_DAY.containsMatchIn(normalized)) }?.value
@@ -50,6 +54,18 @@ class RuleBasedCommitmentDetector(
 
     // Any time the parser understands counts as a time here too, so new time formats need no change in this class.
     private val timeParser = TimeParser()
+
+    // In a message of several lines, the time must be on the same line as the "-ta hu" verb: in "Dekhta hu\nAbhi mod 2
+    // se start kar raha hu", "abhi" belongs to what the sender is doing now, not to a promise.
+    private fun presentHasItsOwnTime(message: String): Boolean {
+        val lines = message.lines().filter { it.isNotBlank() }
+        if (lines.size < 2) return true
+        return lines.any { line ->
+            val normalized = normalize(line)
+            FIRST_PERSON_PRESENT.containsMatchIn(normalized) &&
+                (TIME_WORD.containsMatchIn(normalized) || timeParser.parse(line, LocalDateTime.now())?.usedDefault == false)
+        }
+    }
 
     /**
      * True when the message is clearly not the sender's own promise: a question or request, something already done,
@@ -153,6 +169,8 @@ class RuleBasedCommitmentDetector(
             // maybes and refusals, English and Hinglish
             Regex("\\b(maybe|might|probably|shayad|shyd|not sure|no promises|pakka nahi|pata nahi|pta ni|try karunga|try karungi)\\b"),
             Regex("\\b(won't|wont|can't|cant|cannot|couldn't|should|would have) "),
+            // An excuse for saying no, not a to-do: "No I have to take my dog to the vet", "sorry I have to babysit today".
+            Regex("^(no|nah|nope|sorry)( (bro|bhai|yaar|yr|man|dude))* i (have to|need to|gotta|got to)\\b"),
             Regex("\\b(nahi|nhi|ni) (ho|bhej|kar|kr|de|aa) ?(paunga|paungi|payega|payegi|pauga|sakta|sakti|saka)\\b"),
             // "nahi aaunga", "nhi kar dunga": a refusal with any first-person future verb.
             Regex("\\b(nahi|nhi|ni) (\\w+ )?\\w*(unga|ungi|oonga|oongi)\\b"),
@@ -208,6 +226,12 @@ class RuleBasedCommitmentDetector(
         )
         // First person only; bare "will" is left out because "the shop will open at 10" isn't the sender's promise.
         val ENGLISH_OWN_FUTURE = Regex("\\b(i'll|ill|i will|i wil|i'm going to|im going to|i am going to|i'm gonna|im gonna|we'll|we will)\\b")
+        val SUBJECTLESS_FUTURE = Regex(
+            "^((ok|okay|k|kk|sure|yes|yeah|ya|yup|yep|fine|alright|cool|np|bro|bhai|yaar|yr|haan|han|ha|hn|pakka|hi|hey|hello|" +
+                "then|and|so|also|definitely|surely|done)\\s+)*(will|wil|gonna|going to|shall)\\s+" +
+                // Not a question to someone ("will you come at 8"), and not a maybe ("will try tomorrow").
+                "(?!(you|u|he|she|they|it|we|this|that|there|try|think|see|rain|snow|be raining|be late|be closed|the|a|an|my|your|his|her|our|their)\\b)[a-z']+"
+        )
         val ENGLISH_FUTURE = Regex("\\b(will|wil|i'll|ill|gonna|going to|i'm going to)\\b")
         val DEVANAGARI_FUTURE = listOf("ूंगा", "ूंगी", "ूँगा", "ूँगी", "ऊंगा", "ऊंगी", "ऊँगा", "ऊँगी")
         // "abhi bhejta hu", "karti hoon": in Hinglish this is often "I'll do it now".

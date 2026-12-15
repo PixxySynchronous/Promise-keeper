@@ -18,7 +18,7 @@ object MessageReminder {
     data class Plan(val time: LocalDateTime, val repeat: String, val place: PlaceChoice?)
 
     // Built per message so a changed default time applies immediately.
-    fun timeParser(context: Context) = TimeParser(DefaultTimes(day = ReminderSettings.defaultTime(context)))
+    fun timeParser(context: Context) = TimeParser(DefaultTimes(day = ReminderSettings.defaultTime(context), newDayAt = ReminderSettings.newDayAt(context)))
 
     /**
      * The saved place the message says the user will reach or leave, or leaving "here". A message that repeats ("roz
