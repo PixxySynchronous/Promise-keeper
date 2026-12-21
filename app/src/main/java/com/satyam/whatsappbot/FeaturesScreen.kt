@@ -42,7 +42,7 @@ private val FEATURES = listOf(
     Feature("Make your own reminders", "Tap New reminder, once or repeating. Edit on any reminder changes its time, makes it repeat, or renames it. Repeating reminders have an on/off switch."),
     Feature("Notification or alarm", "Each reminder can be a notification, or an alarm that rings until you stop or snooze it, even on a locked phone. Set the default in Settings."),
     Feature("Default reminder time", "When a message names a day but no time, like \"kal bhej dunga\", the reminder is set for your default time. Change it in Settings."),
-    Feature("Bank and UPI apps", "Some payment apps won't work next to Accessibility apps, so Promise Keeper switches itself off when you open one. A notification stays until you turn it back on. If your bank app isn't found, tick it in Settings → Payment apps."),
+    Feature("Bank and UPI apps", "Some payment apps won't work next to Accessibility apps, so Promise Keeper switches itself off when you open one. A notification reminds you to turn it back on, then once a day until you do. If your bank app isn't found, tick it in Settings → Payment apps."),
     Feature("Teach it", "Not a promise? Tap Skip → Not a promise. It goes to False alarms, which you can Export, with the promises it missed, to improve detection for everyone. Was a promise you don't need? Tap No reminder needed.")
 )
 

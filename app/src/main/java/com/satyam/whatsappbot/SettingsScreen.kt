@@ -100,7 +100,7 @@ fun SettingsScreen(status: SetupStatus, refreshStatus: () -> Unit, openSetup: ()
                 }
             }
             PinkyCard {
-                SettingRow("Switch off for payment apps", "Turns itself off when you open a UPI or bank app, as some won't work next to it. A notification stays until you turn it back on.") {
+                SettingRow("Switch off for payment apps", "Turns itself off when you open a UPI or bank app, as some won't work next to it. You're reminded to turn it back on, then once a day until you do.") {
                     Switch(checked = payments, onCheckedChange = { payments = it; PaymentApps.setOn(context, it) })
                 }
                 if (payments) {

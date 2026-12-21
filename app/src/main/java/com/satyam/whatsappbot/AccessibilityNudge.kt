@@ -12,6 +12,8 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -24,6 +26,7 @@ object AccessibilityNudge {
     private const val CHANNEL = "status"
     private const val NOTIFICATION_ID = -7 // Negative: reminders use their own positive ids.
     private const val KEY_FOR_PAYMENT = "off_for_payment"
+    private const val KEY_SHOWN_AT = "shown_at"
     const val ACTION_OPEN_SETUP = "com.satyam.whatsappbot.action.OPEN_SETUP"
 
     /** Safe to call often: it replaces the same daily alarm. */
@@ -52,10 +55,20 @@ object AccessibilityNudge {
 
     fun check(context: Context) {
         if (isAccessibilityOn(context)) return
+        val shownAt = prefs(context).getLong(KEY_SHOWN_AT, 0L).takeIf { it > 0 }
+            ?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault()) }
+        if (!isDue(shownAt, LocalDateTime.now())) return
         show(context, forPayment = prefs(context).getBoolean(KEY_FOR_PAYMENT, false))
     }
 
-    /** A payment app just opened and Promise Keeper is switching itself off. Stays until it's switched back on. */
+    /**
+     * At most once a day while it's off, so swiping it away works until tomorrow. The hours keep the check right after
+     * switching off from repeating it when midnight falls in between.
+     */
+    fun isDue(shownAt: LocalDateTime?, now: LocalDateTime): Boolean =
+        shownAt == null || (shownAt.toLocalDate() != now.toLocalDate() && Duration.between(shownAt, now).abs() >= Duration.ofHours(1))
+
+    /** A payment app just opened and Promise Keeper is switching itself off. */
     fun showOffForPayment(context: Context) {
         prefs(context).edit().putBoolean(KEY_FOR_PAYMENT, true).apply()
         show(context, forPayment = true)
@@ -85,23 +98,16 @@ object AccessibilityNudge {
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openSetup)
-            .setAutoCancel(!forPayment)
-            .setOngoing(forPayment)
-            .setOnlyAlertOnce(forPayment)
+            .setAutoCancel(true)
             .addAction(NotificationCompat.Action.Builder(0, "Turn on", openAccessibility).build())
-            .apply {
-                // Android 14+ lets people swipe away ongoing notifications; this one comes back until the service is on.
-                if (forPayment) setDeleteIntent(
-                    PendingIntent.getBroadcast(context, 2, Intent(context, AccessibilityNudgeReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                )
-            }
             .build()
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        prefs(context).edit().putLong(KEY_SHOWN_AT, System.currentTimeMillis()).apply()
     }
 
-    /** Called when the service connects, so a nudge from earlier doesn't linger. */
+    /** Called when the service connects, so a nudge from earlier doesn't linger and the next switch-off notifies again. */
     fun clear(context: Context) {
-        prefs(context).edit().remove(KEY_FOR_PAYMENT).apply()
+        prefs(context).edit().remove(KEY_FOR_PAYMENT).remove(KEY_SHOWN_AT).apply()
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
     }
 

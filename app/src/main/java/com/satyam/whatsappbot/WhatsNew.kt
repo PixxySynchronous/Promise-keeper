@@ -43,7 +43,7 @@ object WhatsNew {
                 "Snooze your way: tap Snooze on a reminder for 1 hour, your own length (set it in Settings → Snooze for) or tomorrow. The alarm screen can also pick a time.",
                 "Missed a promise? On False alarms, tap Paste a missed promise and paste the message. It's read like one Promise Keeper caught and goes to To review. It also stays under Missed promises, and Export shares those and your false alarms in separate lists.",
                 "Places need location set to Allow all the time. It's checked only while a reminder is waiting for a place, and it never leaves your phone.",
-                "Payment apps: when you open a UPI or bank app, Promise Keeper now switches itself off, and a notification stays until you turn it back on. If your payment apps never complain, turn this off in Settings → Switch off for payment apps. Bank app not found? Tick it in Settings → Payment apps.",
+                "Payment apps: when you open a UPI or bank app, Promise Keeper now switches itself off, and a notification reminds you to turn it back on, then once a day until you do. If your payment apps never complain, turn this off in Settings → Switch off for payment apps. Bank app not found? Tick it in Settings → Payment apps.",
                 "No \"I\" needed: \"will finish it by friday\" and \"gonna call her at 6\" are promises too.",
                 "Fewer false alarms: \"6 baje uth ja\", \"ab utha hu\", \"fadd dunga\" and \"cuz ill\" are no longer taken as promises. \"ill\" meaning sick is told apart from \"I'll\"."
             )

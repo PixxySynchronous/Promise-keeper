@@ -68,7 +68,7 @@ Or install by hand:
    If the accessibility switch is greyed out ("Restricted setting"), the guide explains how to allow it.
 6. Test it: send yourself `kal bhej dunga` in WhatsApp. A *Remind you…?* notification should appear.
 
-**Bank or UPI app says Promise Keeper is suspicious?** Some payment apps refuse to run while an accessibility service from a downloaded app is on. When you open one, Promise Keeper switches itself off, and a notification stays until you turn it back on. If the payment app still complains, close it and open it again. Android doesn't let an app turn its own accessibility service back on, so that step is yours. Promises you send while it's off aren't noticed. If your payment apps never complain, turn this off in **⚙ Settings** → **Switch off for payment apps**.
+**Bank or UPI app says Promise Keeper is suspicious?** Some payment apps refuse to run while an accessibility service from a downloaded app is on. When you open one, Promise Keeper switches itself off, and a notification reminds you to turn it back on, then once a day until you do. If the payment app still complains, close it and open it again. Android doesn't let an app turn its own accessibility service back on, so that step is yours. Promises you send while it's off aren't noticed. If your payment apps never complain, turn this off in **⚙ Settings** → **Switch off for payment apps**.
 
 The app is about 130 MB, mostly the language model.
 
