@@ -20,7 +20,7 @@ It understands **English, Hinglish and Hindi (Devanagari)**.
 
 **Reminders at a place:** save places like Gym, Home or Office with the pin button at the top of the app. Then *"I'll do it once I reach gym"* or *"ghar pahunch ke karunga"* reminds you when you arrive. If you're already there, it waits for your next visit. Leaving works too: *"I'll call when I leave office"* or *"ghar se nikal ke karunga"* reminds you as you leave, and *"when I leave"* on its own means wherever you are when you set it.
 
-**A promise it missed:** copy the message in WhatsApp, then on **False alarms** tap **Paste a missed promise**. It's read like one Promise Keeper caught, with its time or place, and goes to **To review**.
+**A promise it missed:** copy the message in WhatsApp, then on **False alarms** tap **Paste a missed promise**. It's read like one Promise Keeper caught, with its time or place, and goes to **To review**. A copy stays under **Missed promises** on that tab, as an example you can export.
 
 **See everything it can do:** **Settings → What it can do** lists every feature, the installed version and what's new.
 
@@ -92,7 +92,7 @@ Nearly all of these examples were written by hand, not taken from real chats, an
 When a suggestion isn't really a promise, tap **Skip → Not a promise** on the notification or the reminder card. It moves to the **False alarms** tab. (If it *was* a promise you just don't need reminding about, choose **No reminder needed** instead, so it isn't counted as a false alarm.) In the tab you can:
 - tap **It was a promise** to move it back
 - delete it
-- tap **Export** to share them and help train the model for everyone
+- tap **Export** to share them, along with the promises it missed (in a separate list), and help train the model for everyone
 
 **How to share them:** tap **Export → Copy & open GitHub form**. Your browser opens the [Share false alarms](https://github.com/PixxySynchronous/Promise-keeper/issues/new?template=false-alarms.yml) form. Long-press the box, tap **Paste**, then **Submit new issue**. You need a free GitHub account. Prefer a file? Tap **Share file** and attach it to the same form. Details are in [`tools/contributed/`](tools/contributed/README.md).
 

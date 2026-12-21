@@ -31,15 +31,18 @@ spec.loader.exec_module(examples)
 rows = [(text, 1, group) for group, texts in examples.COMMITMENTS.items() for text in texts]
 rows += [(text, 0, group) for group, texts in examples.NON_COMMITMENTS.items() for text in texts]
 
-# False alarms exported from the app ("False alarms" tab -> Export) and contributed via GitHub.
+# False alarms and missed promises exported from the app ("False alarms" tab -> Export) and contributed via GitHub.
+# Exports from before 2.0 hold only false alarms, under "messages".
 for path in sorted((root / "tools/contributed").glob("*.json")):
     data = json.loads(path.read_text(encoding="utf-8"))
-    if data.get("format") != "promise-keeper-false-alarms":
+    if data.get("format") not in ("promise-keeper-feedback", "promise-keeper-false-alarms"):
         print(f"skipping {path.name}: not a Promise Keeper export")
         continue
-    texts = [m["text"].strip() for m in data.get("messages", []) if m.get("text", "").strip()]
-    print(f"contributed: {len(texts)} false alarms from {path.name}")
-    rows += [(text, 0, "contributed") for text in texts]
+    for key, label in (("messages", 0), ("false_alarms", 0), ("missed_promises", 1)):
+        texts = [m["text"].strip() for m in data.get(key, []) if m.get("text", "").strip()]
+        if texts:
+            print(f"contributed: {len(texts)} {'missed promises' if label else 'false alarms'} from {path.name}")
+        rows += [(text, label, "contributed") for text in texts]
 seen, unique = set(), []
 for row in rows:
     if row[0] in seen:

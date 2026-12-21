@@ -1,4 +1,4 @@
-"""Collects false alarms users shared through the "Share false alarms" GitHub form into tools/contributed/.
+"""Collects false alarms and missed promises users shared through the "Share false alarms" GitHub form into tools/contributed/.
 
 Each issue made from .github/ISSUE_TEMPLATE/false-alarms.yml holds an app export, pasted as text or attached as a
 .json file. This saves each one as tools/contributed/github-issue-<number>.json (skipping issues already saved), so
@@ -15,7 +15,8 @@ from pathlib import Path
 
 REPO = "PixxySynchronous/Promise-keeper"
 FORM_TITLE = "False alarms from the app"
-FORMAT = "promise-keeper-false-alarms"
+FORMAT = "promise-keeper-feedback"
+OLD_FORMAT = "promise-keeper-false-alarms"  # before 2.0: false alarms only, under "messages"
 out = Path(__file__).resolve().parent / "contributed"
 
 
@@ -62,13 +63,17 @@ for issue in issues():
     if path.exists():
         continue
     data = export_from(issue.get("body") or "")
-    if not isinstance(data, dict) or data.get("format") != FORMAT:
+    if not isinstance(data, dict) or data.get("format") not in (FORMAT, OLD_FORMAT):
         print(f"#{issue['number']}: no app export found, skipped ({issue['html_url']})")
         continue
     # Keep only message texts; nothing else from the issue is trusted or needed.
-    messages = [{"text": m["text"].strip()} for m in data.get("messages", []) if isinstance(m, dict) and str(m.get("text", "")).strip()]
-    path.write_text(json.dumps({"format": FORMAT, "version": 1, "source": issue["html_url"], "label": "not_a_promise", "messages": messages},
+    def texts(key):
+        items = data.get(key)
+        return [{"text": str(m["text"]).strip()} for m in items if isinstance(m, dict) and str(m.get("text") or "").strip()] if isinstance(items, list) else []
+
+    false_alarms, missed = texts("messages") + texts("false_alarms"), texts("missed_promises")
+    path.write_text(json.dumps({"format": FORMAT, "version": 2, "source": issue["html_url"], "false_alarms": false_alarms, "missed_promises": missed},
                                ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"#{issue['number']}: saved {len(messages)} messages to {path.name}")
+    print(f"#{issue['number']}: saved {len(false_alarms)} false alarms and {len(missed)} missed promises to {path.name}")
     saved += 1
 print(f"{saved} new file(s). Review them for anything private, then retrain.")

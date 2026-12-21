@@ -41,7 +41,7 @@ object WhatsNew {
                 "Up late? Until 6 AM, \"tomorrow\" means the day that just started: at 3 AM, \"tomorrow 5 pm\" is 5 PM today. Change the hour in Settings → New day starts at.",
                 "Swiping a reminder away now counts as Done, so it no longer stays in the app.",
                 "Snooze your way: tap Snooze on a reminder for 1 hour, your own length (set it in Settings → Snooze for) or tomorrow. The alarm screen can also pick a time.",
-                "Missed a promise? On False alarms, tap Paste a missed promise and paste the message. It's read like one Promise Keeper caught and goes to To review.",
+                "Missed a promise? On False alarms, tap Paste a missed promise and paste the message. It's read like one Promise Keeper caught and goes to To review. It also stays under Missed promises, and Export shares those and your false alarms in separate lists.",
                 "Places need location set to Allow all the time. It's checked only while a reminder is waiting for a place, and it never leaves your phone.",
                 "Payment apps: when you open a UPI or bank app, Promise Keeper now switches itself off, and a notification stays until you turn it back on. If your payment apps never complain, turn this off in Settings → Switch off for payment apps. Bank app not found? Tick it in Settings → Payment apps.",
                 "No \"I\" needed: \"will finish it by friday\" and \"gonna call her at 6\" are promises too.",

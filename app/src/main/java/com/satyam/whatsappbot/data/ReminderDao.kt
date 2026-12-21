@@ -46,6 +46,10 @@ interface ReminderDao {
     @Query("DELETE FROM reminders WHERE id IN (:ids)")
     fun deleteAll(ids: List<Long>)
 
-    @Query("DELETE FROM reminders WHERE status = 'FALSE_ALARM'")
-    fun deleteFalseAlarms()
+    @Query("SELECT COUNT(*) FROM reminders WHERE status = 'MISSED_PROMISE' AND message = :message")
+    fun countMissed(message: String): Int
+
+    /** Both kinds of example: false alarms and missed promises. The reminders made from missed promises stay. */
+    @Query("DELETE FROM reminders WHERE status IN ('FALSE_ALARM', 'MISSED_PROMISE')")
+    fun deleteExamples()
 }

@@ -77,7 +77,17 @@ class ReminderRepository(context: Context) {
     /** "It was a promise after all": back to the review list. */
     fun restoreFromFalseAlarm(id: Long) = executor.execute { dao.updateStatus(id, ReminderEntity.STATUS_PENDING_CONFIRMATION) }
 
-    fun deleteFalseAlarms(onComplete: () -> Unit = {}) = executor.execute { dao.deleteFalseAlarms(); onComplete() }
+    /** Keeps a pasted missed promise as an example, once per message. */
+    fun keepMissedPromise(message: String, contact: String) = executor.execute {
+        if (dao.countMissed(message) == 0) dao.insert(
+            ReminderEntity(
+                title = message, message = message, contact = contact, matchedPhrase = ReminderEntity.MISSED,
+                reminderAtEpochMillis = System.currentTimeMillis(), status = ReminderEntity.STATUS_MISSED_PROMISE
+            )
+        )
+    }
+
+    fun deleteExamples(onComplete: () -> Unit = {}) = executor.execute { dao.deleteExamples(); onComplete() }
 
     fun markSnoozed(id: Long, timeMillis: Long) = executor.execute {
         dao.updateTimeAndSchedule(id, timeMillis)

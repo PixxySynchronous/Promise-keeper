@@ -1,18 +1,18 @@
 name: Share false alarms
-description: Messages Promise Keeper wrongly flagged as promises, exported from the app. They help train detection for everyone.
+description: Messages Promise Keeper wrongly flagged as promises, or promises it missed, exported from the app. They help train detection for everyone.
 title: "False alarms from the app"
 labels: ["false-alarms"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you! Every message here is used to teach Promise Keeper what is *not* a promise.
+        Thank you! Every message here is used to teach Promise Keeper what is a promise and what is *not*.
 
         **Before you submit, check for anything private**: names, phone numbers, addresses. Delete those messages in the app's False alarms tab before exporting, or remove them below. Everything you post here is public.
   - type: textarea
     id: export
     attributes:
-      label: Exported false alarms
+      label: Exported false alarms and missed promises
       description: |
         In the app: False alarms tab → Export → **Copy & open GitHub form**, then paste here (long-press → Paste).
         Or attach the exported .json file by dragging it into this box.

@@ -37,13 +37,13 @@ private val FEATURES = listOf(
     Feature("Reminder on purpose", "Start a message with the word reminder and you always get one. In your own chat (Message yourself), any note with a time or repeat works too.", "\"Reminder: pay rent on 1/11\" · \"wish her good morning every day at 10 am\""),
     Feature("Repeating reminders", "Say how often and it repeats: every day, morning or night, given weekdays, every week, month or year.", "\"har somvar mandir jaunga\" · \"roz subah 7 baje walk karunga\""),
     Feature("Reminders at a place", "Save Gym, Home or Office under Places. Say you'll do something once you reach there, or when you leave, and you're reminded right then. Your location never leaves the phone.", "\"I'll do it once I reach gym\" · \"ghar pahunch ke karunga\" · \"I'll call when I leave office\" · \"nikalte hi bhejta hu\""),
-    Feature("Add a promise it missed", "Copy the message in WhatsApp, then on False alarms tap Paste a missed promise. It's read like one it caught and goes to To review."),
+    Feature("Add a promise it missed", "Copy the message in WhatsApp, then on False alarms tap Paste a missed promise. It's read like one it caught and goes to To review, and is kept as an example."),
     Feature("Birthdays and bills repeat by themselves", "Birthdays and anniversaries repeat every year. Rent, EMI and bills with a day of the month repeat every month.", "\"Piyush birthday 28 May\" · \"pay rent on the 1st\""),
     Feature("Make your own reminders", "Tap New reminder, once or repeating. Edit on any reminder changes its time, makes it repeat, or renames it. Repeating reminders have an on/off switch."),
     Feature("Notification or alarm", "Each reminder can be a notification, or an alarm that rings until you stop or snooze it, even on a locked phone. Set the default in Settings."),
     Feature("Default reminder time", "When a message names a day but no time, like \"kal bhej dunga\", the reminder is set for your default time. Change it in Settings."),
     Feature("Bank and UPI apps", "Some payment apps won't work next to Accessibility apps, so Promise Keeper switches itself off when you open one. A notification stays until you turn it back on. If your bank app isn't found, tick it in Settings → Payment apps."),
-    Feature("Teach it", "Not a promise? Tap Skip → Not a promise. It goes to False alarms, which you can Export to improve detection for everyone. Was a promise you don't need? Tap No reminder needed.")
+    Feature("Teach it", "Not a promise? Tap Skip → Not a promise. It goes to False alarms, which you can Export, with the promises it missed, to improve detection for everyone. Was a promise you don't need? Tap No reminder needed.")
 )
 
 @Composable

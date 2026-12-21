@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ReminderEntity::class, PlaceEntity::class], version = 6, exportSchema = false)
+@Database(entities = [ReminderEntity::class, PlaceEntity::class], version = 7, exportSchema = false)
 abstract class ReminderDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun placeDao(): PlaceDao
@@ -20,7 +20,7 @@ abstract class ReminderDatabase : RoomDatabase() {
                 context.applicationContext,
                 ReminderDatabase::class.java,
                 "reminders.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
         }
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -59,6 +59,17 @@ abstract class ReminderDatabase : RoomDatabase() {
         private val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE reminders ADD COLUMN leaving INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        // 2.0: missed promises are kept as examples too. The tables don't change; ones pasted in before this get a copy.
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "INSERT INTO reminders (title, message, contact, matchedPhrase, reminderAtEpochMillis, status, createdAtEpochMillis) " +
+                        "SELECT message, message, contact, matchedPhrase, createdAtEpochMillis, 'MISSED_PROMISE', createdAtEpochMillis " +
+                        "FROM reminders WHERE matchedPhrase = 'missed, added by you' GROUP BY message"
+                )
             }
         }
     }

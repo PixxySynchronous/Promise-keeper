@@ -24,7 +24,7 @@ import androidx.core.view.WindowCompat
 import com.satyam.whatsappbot.data.PlaceEntity
 import com.satyam.whatsappbot.data.ReminderEntity
 import com.satyam.whatsappbot.data.ReminderRepository
-import com.satyam.whatsappbot.domain.FalseAlarmExport
+import com.satyam.whatsappbot.domain.FeedbackExport
 import com.satyam.whatsappbot.domain.Recurrence
 import java.io.File
 import java.time.Instant
@@ -130,10 +130,10 @@ class MainActivity : ComponentActivity() {
                     noReminderNeeded = ::markNoReminderNeeded,
                     toggleAlarm = ::setAlarm,
                     restoreFalseAlarm = ::restoreFalseAlarm,
-                    deleteAllFalseAlarms = ::deleteAllFalseAlarms,
+                    deleteAllExamples = ::deleteAllExamples,
                     deleteReminders = ::deleteReminders,
-                    exportFalseAlarms = ::exportFalseAlarms,
-                    contributeFalseAlarms = ::contributeFalseAlarms,
+                    exportExamples = ::exportExamples,
+                    contributeExamples = ::contributeExamples,
                     saveReminder = ::saveReminder,
                     switchRepeating = ::switchRepeating,
                     addMissed = ::addMissedPromise,
@@ -274,19 +274,17 @@ class MainActivity : ComponentActivity() {
         repository.deleteAll(reminders.map { it.id }) { runOnUiThread { refreshReminders() } }
     }
 
-    private fun deleteAllFalseAlarms() = repository.deleteFalseAlarms { runOnUiThread { refreshReminders() } }
+    private fun deleteAllExamples() = repository.deleteExamples { runOnUiThread { refreshReminders() } }
 
-    /**
-     * Shares the false alarms as a JSON file through the system share sheet (the app itself has no internet access).
-     * Only message text and what flagged it are included, never contact names.
-     */
-    private fun falseAlarmsJson(items: List<ReminderEntity>): String {
+    /** False alarms and missed promises as JSON, in separate lists. Message text only, never contact names. */
+    private fun examplesJson(items: List<ReminderEntity>): String {
         val zone = ZoneId.systemDefault()
         val format = DateTimeFormatter.ISO_LOCAL_DATE_TIME
-        return FalseAlarmExport.toJson(
-            items.map {
-                FalseAlarmExport.Item(it.message, it.matchedPhrase, Instant.ofEpochMilli(it.createdAtEpochMillis).atZone(zone).toLocalDateTime().withNano(0).format(format))
-            },
+        fun created(item: ReminderEntity) = Instant.ofEpochMilli(item.createdAtEpochMillis).atZone(zone).toLocalDateTime().withNano(0).format(format)
+        val (missed, falseAlarms) = items.partition { it.status == ReminderEntity.STATUS_MISSED_PROMISE }
+        return FeedbackExport.toJson(
+            falseAlarms.map { FeedbackExport.FalseAlarm(it.message, it.matchedPhrase, created(it)) },
+            missed.map { FeedbackExport.Missed(it.message, created(it)) },
             appVersion = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
             exportedAt = LocalDateTime.now().withNano(0).format(format)
         )
@@ -296,30 +294,30 @@ class MainActivity : ComponentActivity() {
      * The easiest way to contribute: copies the export to the clipboard and opens the "Share false alarms" GitHub
      * form in the browser, where the user pastes it and submits. Nothing is sent by the app itself.
      */
-    private fun contributeFalseAlarms(items: List<ReminderEntity>) {
+    private fun contributeExamples(items: List<ReminderEntity>) {
         getSystemService(android.content.ClipboardManager::class.java)
-            .setPrimaryClip(android.content.ClipData.newPlainText("Promise Keeper false alarms", falseAlarmsJson(items)))
+            .setPrimaryClip(android.content.ClipData.newPlainText("Promise Keeper examples", examplesJson(items)))
         Toast.makeText(this, "Copied. In the form, long-press the box and tap Paste, then Submit.", Toast.LENGTH_LONG).show()
         openInBrowser(this, WhatsNew.FALSE_ALARMS_FORM_URL)
     }
 
-    private fun exportFalseAlarms(items: List<ReminderEntity>) {
-        val json = falseAlarmsJson(items)
+    private fun exportExamples(items: List<ReminderEntity>) {
+        val json = examplesJson(items)
         val directory = File(cacheDir, "exports").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-        val file = File(directory, "promise-keeper-false-alarms-${LocalDate.now()}.json").apply { writeText(json) }
+        val file = File(directory, "promise-keeper-examples-${LocalDate.now()}.json").apply { writeText(json) }
         val uri = FileProvider.getUriForFile(this, "$packageName.exports", file)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "application/json"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "Promise Keeper false alarms")
+            putExtra(Intent.EXTRA_SUBJECT, "Promise Keeper examples")
             putExtra(
                 Intent.EXTRA_TEXT,
-                "${items.size} messages Promise Keeper wrongly flagged as promises. To help improve it, attach this file " +
+                "${items.size} messages Promise Keeper got wrong: false alarms and missed promises. To help improve it, attach this file " +
                     "to the form at ${WhatsNew.FALSE_ALARMS_FORM_URL}"
             )
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivity(Intent.createChooser(send, "Share false alarms"))
+        startActivity(Intent.createChooser(send, "Share examples"))
     }
 
     // Same as the notification's "Set". If the suggested time has already passed, a repeating reminder starts from its
@@ -397,10 +395,11 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * A promise the app didn't catch, pasted in by the user: read like a sent message into To review. Its matchedPhrase
-     * marks it as missed, so it can be found later to improve detection.
+     * A promise the app didn't catch, pasted in by the user: read like a sent message into To review. A copy
+     * stays on the False alarms tab as an example to export.
      */
     private fun addMissedPromise(message: String, contact: String) = thread {
+        repository.keepMissedPromise(message, contact)
         val plan = MessageReminder.plan(this, message, MessageReminder.placeIn(this, message, MessageReminder.timeParser(this).parse(message, LocalDateTime.now()) != null))
         repository.insertPending(
             message, contact, ReminderEntity.MISSED, plan.time, alarm = ReminderSettings.alarmByDefault(this), recurrence = plan.repeat,

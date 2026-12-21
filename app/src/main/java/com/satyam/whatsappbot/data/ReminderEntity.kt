@@ -42,6 +42,11 @@ data class ReminderEntity(
         const val STATUS_SNOOZED = "SNOOZED"
         /** The user marked the suggestion as "not a promise"; kept for review and optional export. */
         const val STATUS_FALSE_ALARM = "FALSE_ALARM"
+        /**
+         * Not a reminder: a copy of a missed promise the user pasted in, kept as an example for export. Separate from the
+         * reminder made from it, so finishing or deleting that one keeps the example.
+         */
+        const val STATUS_MISSED_PROMISE = "MISSED_PROMISE"
         /** A repeating reminder switched off: kept, but nothing is scheduled. */
         const val STATUS_PAUSED = "PAUSED"
         /** Set, and waiting for the user to reach [placeId]. */

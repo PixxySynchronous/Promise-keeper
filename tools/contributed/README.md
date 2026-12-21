@@ -1,6 +1,6 @@
-# Contributed false alarms
+# Contributed false alarms and missed promises
 
-These files are messages that Promise Keeper wrongly flagged as promises, exported by users from the app. The training script (`tools/train_semantic_head.py`) adds every `.json` file in this folder as "not a promise" examples.
+These files are messages Promise Keeper got wrong, exported by users from the app: false alarms (flagged, but not promises) and missed promises (real, but not flagged). The training script (`tools/train_semantic_head.py`) adds every `.json` file in this folder, false alarms as "not a promise" examples and missed promises as "promise" examples.
 
 ## How to contribute
 
@@ -25,13 +25,17 @@ The file contains only the message text and what flagged it (a phrase, or the AI
 
 ```json
 {
-  "format": "promise-keeper-false-alarms",
-  "version": 1,
-  "app_version": "1.3",
+  "format": "promise-keeper-feedback",
+  "version": 2,
+  "app_version": "2.0.0",
   "exported_at": "2026-10-19T16:30:00",
-  "label": "not_a_promise",
-  "messages": [
+  "false_alarms": [
     {"text": "ok fatty", "detected_by": "semantic AI (0.99)", "detected_at": "2026-10-19T16:01:12"}
+  ],
+  "missed_promises": [
+    {"text": "will drop it off later", "added_at": "2026-10-19T16:10:40"}
   ]
 }
 ```
+
+Exports from versions before 2.0 (`promise-keeper-false-alarms`) hold only false alarms, under `messages`. Both are read.

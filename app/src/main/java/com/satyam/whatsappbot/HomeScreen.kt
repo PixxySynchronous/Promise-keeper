@@ -100,10 +100,10 @@ fun HomeScreen(
     noReminderNeeded: (ReminderEntity) -> Unit,
     toggleAlarm: (ReminderEntity, Boolean) -> Unit,
     restoreFalseAlarm: (ReminderEntity) -> Unit,
-    deleteAllFalseAlarms: () -> Unit,
+    deleteAllExamples: () -> Unit,
     deleteReminders: (List<ReminderEntity>) -> Unit,
-    exportFalseAlarms: (List<ReminderEntity>) -> Unit,
-    contributeFalseAlarms: (List<ReminderEntity>) -> Unit,
+    exportExamples: (List<ReminderEntity>) -> Unit,
+    contributeExamples: (List<ReminderEntity>) -> Unit,
     saveReminder: (ReminderEntity?, String, LocalDateTime, Recurrence?, Boolean, PlaceChoice?) -> Unit,
     switchRepeating: (ReminderEntity, Boolean) -> Unit,
     addMissed: (message: String, contact: String) -> Unit,
@@ -124,6 +124,7 @@ fun HomeScreen(
         // Soonest first, then those waiting for a place, then the switched-off ones.
         .sortedWith(compareBy({ it.status == ReminderEntity.STATUS_PAUSED }, { it.status == ReminderEntity.STATUS_WAITING_FOR_PLACE }, { it.reminderAtEpochMillis }))
     val falseAlarms = reminders.filter { it.status == ReminderEntity.STATUS_FALSE_ALARM }.sortedByDescending { it.createdAtEpochMillis }
+    val missed = reminders.filter { it.status == ReminderEntity.STATUS_MISSED_PROMISE }.sortedByDescending { it.createdAtEpochMillis }
     // Opens on To review when there's something to review, until the user picks a tab themselves.
     var tab by remember { mutableStateOf(HomeTab.ACTIVE) }
     var tabChosen by remember { mutableStateOf(false) }
@@ -137,7 +138,7 @@ fun HomeScreen(
         }
         Row(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)) {
             HomeTab.entries.forEach { entry ->
-                val count = when (entry) { HomeTab.REVIEW -> toReview.size; HomeTab.ACTIVE -> active.size; HomeTab.FALSE_ALARMS -> falseAlarms.size }
+                val count = when (entry) { HomeTab.REVIEW -> toReview.size; HomeTab.ACTIVE -> active.size; HomeTab.FALSE_ALARMS -> falseAlarms.size + missed.size }
                 TabPill(if (count == 0) entry.label else "${entry.label} $count", tab == entry) { tab = entry; tabChosen = true }
             }
         }
@@ -151,7 +152,7 @@ fun HomeScreen(
             when (tab) {
                 HomeTab.REVIEW -> ReviewTab(toReview, places, confirm, editTime, { skipping = it }, { pendingDelete = it }) { deleteReminders(toReview) }
                 HomeTab.ACTIVE -> ActiveTab(active, places, { openId = it.id }) { deleteReminders(active) }
-                HomeTab.FALSE_ALARMS -> FalseAlarmsTab(falseAlarms, restoreFalseAlarm, { pendingDelete = it }, deleteAllFalseAlarms, exportFalseAlarms, contributeFalseAlarms) { addingMissed = true }
+                HomeTab.FALSE_ALARMS -> FalseAlarmsTab(falseAlarms, missed, restoreFalseAlarm, { pendingDelete = it }, deleteAllExamples, exportExamples, contributeExamples) { addingMissed = true }
             }
         }
         if (tab != HomeTab.FALSE_ALARMS) NewReminderButton { creating = true } else Spacer(Modifier.navigationBarsPadding())
@@ -168,8 +169,13 @@ fun HomeScreen(
     pendingDelete?.let { reminder ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete reminder?") },
-            text = { Text("This cancels the alarm and permanently removes the reminder and its message from your phone.") },
+            title = { Text(if (reminder.status == ReminderEntity.STATUS_MISSED_PROMISE) "Delete example?" else "Delete reminder?") },
+            text = {
+                Text(
+                    if (reminder.status == ReminderEntity.STATUS_MISSED_PROMISE) "This removes it from the missed promises. Its reminder stays."
+                    else "This cancels the alarm and permanently removes the reminder and its message from your phone."
+                )
+            },
             confirmButton = { TextButton(onClick = { delete(reminder); pendingDelete = null }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } }
         )
@@ -409,6 +415,7 @@ private fun ReminderSheet(
 @Composable
 private fun FalseAlarmsTab(
     items: List<ReminderEntity>,
+    missed: List<ReminderEntity>,
     restore: (ReminderEntity) -> Unit,
     delete: (ReminderEntity) -> Unit,
     deleteAll: () -> Unit,
@@ -417,19 +424,24 @@ private fun FalseAlarmsTab(
     addMissed: () -> Unit
 ) {
     var confirmExport by remember { mutableStateOf(false) }
+    val all = items + missed
+    val summary = listOf(items.size to "false alarm", missed.size to "missed promise").filter { it.first > 0 }
+        .joinToString(" and ") { (count, name) -> if (count == 1) "1 $name" else "$count ${name}s" }
     LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
-        if (items.isEmpty()) {
-            item { Empty("No false alarms", "When a suggestion isn't really a promise, tap Skip, then Not a promise. It moves here.") }
-        } else {
-            item {
-                Text(
-                    "Messages you said weren't promises. They stay on this phone unless you export them, which helps improve detection for everyone.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        // The opposite mistake first, with its button: promises it didn't catch.
+        item { SectionTitle("Missed promises", if (missed.isEmpty()) "Did it miss one? Paste the message: you get the reminder, and it's kept here as an example." else "Promises it didn't catch. The reminders are on the other tabs; deleting one here doesn't remove its reminder.") }
+        item { SoftButton("Paste a missed promise", addMissed, Modifier.fillMaxWidth(), color = Color.White) }
+        items(missed, key = { it.id }) { example ->
+            PinkyCard(spacing = 4) {
+                Text("\u201C${example.message}\u201D", style = MaterialTheme.typography.titleMedium)
+                if (example.contact.isNotBlank()) Text("To ${example.contact}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SoftButton("Delete", { delete(example) }, Modifier.padding(top = 6.dp))
             }
         }
-        // The opposite mistake: a promise it didn't catch.
-        item { SoftButton("Paste a missed promise", addMissed, Modifier.fillMaxWidth(), color = Color.White) }
+        item { SectionTitle("False alarms", if (items.isEmpty()) "" else "Messages you said weren't promises.") }
+        if (items.isEmpty()) {
+            item { Empty("No false alarms", "When a suggestion isn't really a promise, tap Skip, then Not a promise. It moves here.") }
+        }
         items(items, key = { it.id }) { reminder ->
             PinkyCard(spacing = 4) {
                 Text("\u201C${reminder.message}\u201D", style = MaterialTheme.typography.titleMedium)
@@ -444,17 +456,21 @@ private fun FalseAlarmsTab(
                 }
             }
         }
-        if (items.isNotEmpty()) item {
+        if (all.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "Both lists stay on this phone unless you export them, which helps improve detection for everyone.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 PinkButton("Export", { confirmExport = true }, Modifier.fillMaxWidth())
-                DeleteAll("Delete all ${items.size} false alarms?", deleteAll)
+                DeleteAll("Delete $summary?", deleteAll)
             }
         }
     }
     if (confirmExport) {
         AlertDialog(
             onDismissRequest = { confirmExport = false },
-            title = { Text("Share ${items.size} false alarms?") },
+            title = { Text("Share $summary?") },
             text = {
                 Text(
                     "Only the text of these messages is shared, never contact names. Check them for anything private " +
@@ -465,13 +481,19 @@ private fun FalseAlarmsTab(
             },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = { confirmExport = false; contribute(items) }) { Text("Copy & open GitHub form") }
-                    TextButton(onClick = { confirmExport = false; export(items) }) { Text("Share file") }
+                    TextButton(onClick = { confirmExport = false; contribute(all) }) { Text("Copy & open GitHub form") }
+                    TextButton(onClick = { confirmExport = false; export(all) }) { Text("Share file") }
                     TextButton(onClick = { confirmExport = false }) { Text("Cancel") }
                 }
             }
         )
     }
+}
+
+@Composable
+private fun SectionTitle(title: String, text: String) = Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+    if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
