@@ -172,8 +172,8 @@ fun HomeScreen(
             title = { Text(if (reminder.status == ReminderEntity.STATUS_MISSED_PROMISE) "Delete example?" else "Delete reminder?") },
             text = {
                 Text(
-                    if (reminder.status == ReminderEntity.STATUS_MISSED_PROMISE) "This removes it from the missed promises. Its reminder stays."
-                    else "This cancels the alarm and permanently removes the reminder and its message from your phone."
+                    if (reminder.status == ReminderEntity.STATUS_MISSED_PROMISE) "Its reminder stays."
+                    else "This can't be undone."
                 )
             },
             confirmButton = { TextButton(onClick = { delete(reminder); pendingDelete = null }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
@@ -185,7 +185,6 @@ fun HomeScreen(
         AlertDialog(
             onDismissRequest = { skipping = null },
             title = { Text("Why skip it?") },
-            text = { Text("Was this a promise? Your answer helps Promise Keeper learn.") },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
                     TextButton(onClick = { notPromise(reminder); skipping = null }) { Text("Not a promise") }
@@ -227,7 +226,7 @@ private fun ReviewTab(
     items: List<ReminderEntity>, places: List<PlaceEntity>, confirm: (ReminderEntity) -> Unit, edit: (ReminderEntity) -> Unit,
     skip: (ReminderEntity) -> Unit, delete: (ReminderEntity) -> Unit, deleteAll: () -> Unit
 ) = LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
-    if (items.isEmpty()) item { Empty("Nothing to review", "When you promise something on WhatsApp, it shows up here. Then set it, or skip it.") }
+    if (items.isEmpty()) item { Empty("Nothing to review", "Promises you make on WhatsApp show up here.") }
     items(items, key = { it.id }) { reminder ->
         PinkyCard {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -285,7 +284,7 @@ private fun ActiveTab(items: List<ReminderEntity>, places: List<PlaceEntity>, op
         // How far a tile's edge moves between one column and two.
         val span = with(LocalDensity.current) { (column + gap).toPx() }
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(gap), modifier = Modifier.fillMaxSize()) {
-            if (items.isEmpty()) item { Empty("No promises to keep", "Reminders you set show up here, soonest first. Tap New reminder to make one yourself.") }
+            if (items.isEmpty()) item { Empty("No promises to keep", "Reminders you set show up here.") }
             items(TileGrid.rows(items) { it.id in wide }, key = { it.first().id }) { row ->
                 Row(Modifier.animateItem().fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     row.forEachIndexed { index, reminder ->
@@ -326,9 +325,10 @@ private fun ActiveTab(items: List<ReminderEntity>, places: List<PlaceEntity>, op
                     }
                 }
             }
-            if (items.isNotEmpty()) item {
+            // Resizing can't be discovered otherwise, so it's mentioned until a tile has been made wide.
+            if (resizing != null || (items.isNotEmpty() && wide.isEmpty())) item {
                 Text(
-                    if (resizing != null) "Drag the frame sideways to resize. Tap a tile when you're done." else "Hold a tile to make it wider or narrower.",
+                    if (resizing != null) "Drag sideways to resize, then tap to finish." else "Hold a tile to resize it.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
                 )
@@ -394,14 +394,14 @@ private fun ReminderSheet(
         if (reminder.title != reminder.message && reminder.matchedPhrase != ReminderEntity.MADE_IN_APP) {
             Text("You wrote: \u201C${reminder.message}\u201D", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (reminder.status == ReminderEntity.STATUS_WAITING_FOR_PLACE) {
+        if (reminder.status == ReminderEntity.STATUS_WAITING_FOR_PLACE && !reminder.leaving) {
             Text("If you're there now, it waits for your next visit.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (reminder.repeat != null) {
             val off = reminder.status == ReminderEntity.STATUS_PAUSED
             SettingRow(
                 if (off) "Switched off" else "Repeats",
-                if (off) "Switch it on to be reminded again" else (if (reminder.status == ReminderEntity.STATUS_SNOOZED) "Snoozed until " else "Next: ") + formatReminderTime(reminder.reminderAtEpochMillis)
+                if (off) "" else (if (reminder.status == ReminderEntity.STATUS_SNOOZED) "Snoozed until " else "Next: ") + formatReminderTime(reminder.reminderAtEpochMillis)
             ) { Switch(checked = !off, onCheckedChange = { switchRepeating(reminder, it) }) }
         }
         Choices(listOf(false to "Notification", true to "Alarm"), reminder.alarm, { if (it != reminder.alarm) toggleAlarm(reminder, it) })
@@ -429,7 +429,7 @@ private fun FalseAlarmsTab(
         .joinToString(" and ") { (count, name) -> if (count == 1) "1 $name" else "$count ${name}s" }
     LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
         // The opposite mistake first, with its button: promises it didn't catch.
-        item { SectionTitle("Missed promises", if (missed.isEmpty()) "Did it miss one? Paste the message: you get the reminder, and it's kept here as an example." else "Promises it didn't catch. The reminders are on the other tabs; deleting one here doesn't remove its reminder.") }
+        item { SectionTitle("Missed promises") }
         item { SoftButton("Paste a missed promise", addMissed, Modifier.fillMaxWidth(), color = Color.White) }
         items(missed, key = { it.id }) { example ->
             PinkyCard(spacing = 4) {
@@ -438,18 +438,14 @@ private fun FalseAlarmsTab(
                 SoftButton("Delete", { delete(example) }, Modifier.padding(top = 6.dp))
             }
         }
-        item { SectionTitle("False alarms", if (items.isEmpty()) "" else "Messages you said weren't promises.") }
+        item { SectionTitle("False alarms") }
         if (items.isEmpty()) {
-            item { Empty("No false alarms", "When a suggestion isn't really a promise, tap Skip, then Not a promise. It moves here.") }
+            item { Empty("No false alarms", "Skip → Not a promise moves messages here.") }
         }
         items(items, key = { it.id }) { reminder ->
             PinkyCard(spacing = 4) {
                 Text("\u201C${reminder.message}\u201D", style = MaterialTheme.typography.titleMedium)
-                val to = if (reminder.contact.isBlank()) "" else "To ${reminder.contact}. "
-                Text(
-                    to + "Flagged by " + if (reminder.matchedPhrase.startsWith("semantic AI")) "the AI model, ${reminder.matchedPhrase.substringAfter("semantic AI").trim()}" else "the phrase \"${reminder.matchedPhrase}\"",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (reminder.contact.isNotBlank()) Text("To ${reminder.contact}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     SoftButton("It was a promise", { restore(reminder) })
                     SoftButton("Delete", { delete(reminder) })
@@ -458,10 +454,6 @@ private fun FalseAlarmsTab(
         }
         if (all.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    "Both lists stay on this phone unless you export them, which helps improve detection for everyone.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 PinkButton("Export", { confirmExport = true }, Modifier.fillMaxWidth())
                 DeleteAll("Delete $summary?", deleteAll)
             }
@@ -473,10 +465,8 @@ private fun FalseAlarmsTab(
             title = { Text("Share $summary?") },
             text = {
                 Text(
-                    "Only the text of these messages is shared, never contact names. Check them for anything private " +
-                        "(names, numbers, addresses) and delete those first: what you post on GitHub is public.\n\n" +
-                        "Easiest: tap Copy & open GitHub form. Your browser opens a form; long-press the box, tap Paste, " +
-                        "then Submit. You need a free GitHub account.\n\nOr tap Share file to send the file some other way."
+                    "Only the message text is shared, never contact names. Delete anything private first: what you post on GitHub is public.\n\n" +
+                        "In the GitHub form, long-press the box, tap Paste, then Submit."
                 )
             },
             confirmButton = {
@@ -491,10 +481,7 @@ private fun FalseAlarmsTab(
 }
 
 @Composable
-private fun SectionTitle(title: String, text: String) = Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-    if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
+private fun SectionTitle(title: String) = Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 4.dp).semantics { heading() })
 
 @Composable
 private fun Empty(title: String, text: String) = PinkyCard(spacing = 4) {
@@ -512,7 +499,7 @@ private fun DeleteAll(question: String, deleteAll: () -> Unit) {
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
         title = { Text(question) },
-        text = { Text("This permanently removes them and their messages from your phone, and cancels any alarms.") },
+        text = { Text("This can't be undone.") },
         confirmButton = { TextButton(onClick = { asking = false; deleteAll() }) { Text("Delete all", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } }
     )

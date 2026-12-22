@@ -31,19 +31,19 @@ private data class Feature(val title: String, val text: String, val examples: St
 
 /** Everything the app can do: shown on the Features page (Settings → What it can do). Keep in step with the README. */
 private val FEATURES = listOf(
-    Feature("Notices your promises", "When you promise something in WhatsApp, a notification offers a reminder. Works in English, Hinglish and Hindi.", "\"kal bhej dunga\" · \"I'll call you at 5\" · \"मैं कल भेज दूंगी\""),
-    Feature("Private", "The app has no internet permission, so Android blocks it from going online. Everything runs on this phone, and it reads only the WhatsApp messages you send."),
-    Feature("Understands times and dates", "It suggests a time from what you wrote, however you type it.", "\"tomorrow\" · \"by EOD\" · \"in 10 mins\" · \"5 baje\" · \"1 o clock\" · \"8.30pm\" · \"28 May\""),
-    Feature("Reminder on purpose", "Start a message with the word reminder and you always get one. In your own chat (Message yourself), any note with a time or repeat works too.", "\"Reminder: pay rent on 1/11\" · \"wish her good morning every day at 10 am\""),
-    Feature("Repeating reminders", "Say how often and it repeats: every day, morning or night, given weekdays, every week, month or year.", "\"har somvar mandir jaunga\" · \"roz subah 7 baje walk karunga\""),
-    Feature("Reminders at a place", "Save Gym, Home or Office under Places. Say you'll do something once you reach there, or when you leave, and you're reminded right then. Your location never leaves the phone.", "\"I'll do it once I reach gym\" · \"ghar pahunch ke karunga\" · \"I'll call when I leave office\" · \"nikalte hi bhejta hu\""),
-    Feature("Add a promise it missed", "Copy the message in WhatsApp, then on False alarms tap Paste a missed promise. It's read like one it caught and goes to To review, and is kept as an example."),
-    Feature("Birthdays and bills repeat by themselves", "Birthdays and anniversaries repeat every year. Rent, EMI and bills with a day of the month repeat every month.", "\"Piyush birthday 28 May\" · \"pay rent on the 1st\""),
-    Feature("Make your own reminders", "Tap New reminder, once or repeating. Edit on any reminder changes its time, makes it repeat, or renames it. Repeating reminders have an on/off switch."),
-    Feature("Notification or alarm", "Each reminder can be a notification, or an alarm that rings until you stop or snooze it, even on a locked phone. Set the default in Settings."),
-    Feature("Default reminder time", "When a message names a day but no time, like \"kal bhej dunga\", the reminder is set for your default time. Change it in Settings."),
-    Feature("Bank and UPI apps", "Some payment apps won't work next to Accessibility apps, so Promise Keeper switches itself off when you open one. A notification reminds you to turn it back on, then once a day until you do. If your bank app isn't found, tick it in Settings → Payment apps."),
-    Feature("Teach it", "Not a promise? Tap Skip → Not a promise. It goes to False alarms, which you can Export, with the promises it missed, to improve detection for everyone. Was a promise you don't need? Tap No reminder needed.")
+    Feature("Notices your promises", "Promise something in WhatsApp and you're offered a reminder. English, Hinglish and Hindi.", "\"kal bhej dunga\" · \"I'll call you at 5\" · \"मैं कल भेज दूंगी\""),
+    Feature("Private", "No internet permission. It reads only the WhatsApp messages you send, on this phone."),
+    Feature("Understands times and dates", "However you type them.", "\"tomorrow\" · \"by EOD\" · \"in 10 mins\" · \"5 baje\" · \"1 o clock\" · \"8.30pm\" · \"28 May\""),
+    Feature("Reminder on purpose", "Start with the word reminder and you always get one. In your own chat, any note with a time works.", "\"Reminder: pay rent on 1/11\" · \"wish her good morning every day at 10 am\""),
+    Feature("Repeating reminders", "Say how often and it repeats.", "\"har somvar mandir jaunga\" · \"roz subah 7 baje walk karunga\""),
+    Feature("Reminders at a place", "Save a place, then say you'll do something when you reach or leave it. Your location never leaves the phone.", "\"I'll do it once I reach gym\" · \"ghar pahunch ke karunga\" · \"I'll call when I leave office\" · \"nikalte hi bhejta hu\""),
+    Feature("Add a promise it missed", "Paste it under False alarms → Paste a missed promise."),
+    Feature("Birthdays and bills repeat by themselves", "Birthdays every year, rent and bills every month.", "\"Piyush birthday 28 May\" · \"pay rent on the 1st\""),
+    Feature("Make your own reminders", "Tap New reminder. Tap any reminder to change it."),
+    Feature("Notification or alarm", "An alarm rings until you stop it, even on a locked phone."),
+    Feature("Default reminder time", "Used when a message names a day but no time. Change it in Settings."),
+    Feature("Bank and UPI apps", "Some won't work next to Promise Keeper, so it switches off when you open one and reminds you to turn it back on."),
+    Feature("Teach it", "Skip → Not a promise moves a message to False alarms. Export those to improve detection for everyone.")
 )
 
 @Composable
@@ -62,10 +62,6 @@ fun FeaturesScreen(back: () -> Unit) {
         ) {
             PinkyCard {
                 Text("Version $versionName", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                Text(
-                    "New versions come out from time to time. Check the releases page on GitHub for the latest one and how to install it.",
-                    style = MaterialTheme.typography.bodySmall
-                )
                 // Shown as text too, so it can be copied if no browser opens.
                 SelectionContainer {
                     Text(WhatsNew.RELEASES_URL, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -74,10 +70,7 @@ fun FeaturesScreen(back: () -> Unit) {
                 if (notes.isNotEmpty()) OutlinedButton(onClick = { showWhatsNew = true }) { Text("What's new in this version") }
                 Text("Get notified of new versions", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
                 Text(
-                    "• This app reminds you about once a month (you can turn it off in Settings).\n" +
-                        "• On GitHub, tap Watch → Custom → Releases to get an email for each new version (free account; " +
-                        "GitHub sends it, nobody else sees your email).\n" +
-                        "• Or add the releases feed to any feed reader:",
+                    "By email: on GitHub, tap Watch → Custom → Releases. Or use the feed:",
                     style = MaterialTheme.typography.bodySmall
                 )
                 SelectionContainer {
@@ -87,7 +80,7 @@ fun FeaturesScreen(back: () -> Unit) {
             PinkyCard {
                 Text("Like Promise Keeper?", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "A star on GitHub works like a rating and helps others find it. No GitHub account? Sharing it with a friend helps just as much.",
+                    "A star on GitHub works like a rating.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

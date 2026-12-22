@@ -89,7 +89,7 @@ class AlarmActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp), shape = RoundedCornerShape(32.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Pinky.Sunny, contentColor = Pinky.Ink)
                     ) { Text("Done", style = MaterialTheme.typography.headlineSmall) }
-                    SnoozeChoices({ until -> reminder?.let { Snooze.send(this@AlarmActivity, it.id, until) }; finish() }, color = Color.White, hint = Color.White)
+                    SnoozeChoices({ until -> reminder?.let { Snooze.send(this@AlarmActivity, it.id, until) }; finish() }, color = Color.White)
                 }
             }
         }

@@ -34,7 +34,7 @@ fun MissedPromiseDialog(add: (message: String, contact: String) -> Unit, close: 
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Copy the message in WhatsApp (long-press it, then Copy) and paste it here. It goes to To review, with the time or place it mentions, and stays on False alarms as an example.",
+                    "In WhatsApp, long-press the message and tap Copy.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 OutlinedTextField(

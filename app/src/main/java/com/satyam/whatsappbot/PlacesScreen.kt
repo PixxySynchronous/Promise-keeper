@@ -82,8 +82,8 @@ fun PlacesScreen(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                "Save a place, then write \"I'll do it once I reach gym\" or \"ghar pahunch ke karunga\". You're reminded when you get there. Leaving works too: \"I'll call when I leave office\".",
+            if (places.isEmpty()) Text(
+                "Save Gym, then write \"I'll do it once I reach gym\" or \"when I leave gym\".",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (!status.ready) LocationCard(status, refreshStatus)
@@ -104,10 +104,6 @@ fun PlacesScreen(
             }
         }
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                "Your places and location stay on this phone. Location is checked only while a reminder is waiting for a place, and a notification shows when that's happening.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             PinkButton("Add a place", { editing = PlaceEntity(name = "", latitude = Double.NaN, longitude = Double.NaN) }, Modifier.fillMaxWidth(), big = true)
         }
     }
@@ -139,9 +135,9 @@ private fun LocationCard(status: LocationStatus, refreshStatus: () -> Unit) {
         refreshStatus()
     }
     val (title, text) = when {
-        !status.allowed -> "Allow location" to "Choose Precise and While using the app."
-        !status.allTheTime -> "Allow all the time" to "You usually arrive with the app closed, so Android needs you to choose Allow all the time. It's still only used while a reminder is waiting for a place."
-        else -> "Location is off" to "Turn on your phone's Location so reminders can tell when you arrive."
+        !status.allowed -> "Allow location" to "Choose Precise and While using the app. Your location never leaves this phone."
+        !status.allTheTime -> "Allow all the time" to "So it works with the app closed. Your location is checked only while a reminder is waiting for a place, and never leaves this phone."
+        else -> "Location is off" to "Reminders at a place need it."
     }
     PinkyCard(color = Pinky.Sunny, spacing = 10) {
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -215,7 +211,7 @@ private fun PlaceDialog(place: PlaceEntity, others: List<PlaceEntity>, status: L
                     singleLine = true, label = { Text("Or paste its coordinates") }, placeholder = { Text("12.9716, 77.5946") }, modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    "In Google Maps, press and hold on the place. Copy the two numbers shown in the search bar and paste them here.",
+                    "In Google Maps, hold on the place and copy the numbers from the search bar.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)

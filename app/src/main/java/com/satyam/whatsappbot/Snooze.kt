@@ -75,7 +75,7 @@ object Snooze {
  * moment to ring again.
  */
 @Composable
-fun SnoozeChoices(snooze: (Long) -> Unit, color: Color = Pinky.Petal, hint: Color = Pinky.Plum) {
+fun SnoozeChoices(snooze: (Long) -> Unit, color: Color = Pinky.Petal) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val usual = remember { ReminderSettings.snoozeMinutes(context) }
     var picking by remember { mutableStateOf(false) }
@@ -86,15 +86,11 @@ fun SnoozeChoices(snooze: (Long) -> Unit, color: Color = Pinky.Petal, hint: Colo
             if (usual != 60) SoftButton("In 1 hour", { snooze(Snooze.inMinutes(60)) }, button.weight(1f), color = color)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SoftButton("Tomorrow", { snooze(Snooze.tomorrow(context)) }, button.weight(1f), color = color)
+            SoftButton("Tomorrow ${Snooze.clock(ReminderSettings.defaultTime(context))}", { snooze(Snooze.tomorrow(context)) }, button.weight(1f), color = color)
             SoftButton("Pick a time", { picking = true }, button.weight(1f), color = color)
         }
-        Text(
-            "Tomorrow is at your usual reminder time, ${Snooze.clock(ReminderSettings.defaultTime(context))}.",
-            style = MaterialTheme.typography.bodySmall, color = hint, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
-        )
     }
-    if (picking) TimeDialog("Snooze until", "If that time has passed today, it rings tomorrow.", LocalTime.now().plusHours(2).withMinute(0), {
+    if (picking) TimeDialog("Snooze until", "", LocalTime.now().plusHours(2).withMinute(0), {
         picking = false
         snooze(Snooze.next(it))
     }, { picking = false })

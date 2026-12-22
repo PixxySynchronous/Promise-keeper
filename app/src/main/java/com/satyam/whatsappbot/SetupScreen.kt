@@ -82,19 +82,18 @@ fun SetupGuide(status: SetupStatus, onFinish: () -> Unit, back: (() -> Unit)? = 
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "When you promise something in WhatsApp, like \"kal bhej dunga\" or \"I'll call you at 5\", Promise Keeper offers to remind you. Setup takes about 2 minutes.",
+                "When you promise something in WhatsApp, like \"kal bhej dunga\", you're offered a reminder.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            HelpBox("Private by design", "The app has no internet permission, so Android blocks it from going online. Your messages are processed on this phone and never leave it.")
+            HelpBox("Private by design", "It has no internet permission, so your messages never leave this phone.")
             HelpBox(
                 "Turned off Play Protect to install?",
-                "Turn it back on now: Play Store → your profile picture → Play Protect → gear → Scan apps with Play Protect. " +
-                    "If it later flags Promise Keeper, choose Keep app."
+                "Turn it back on: Play Store → your picture → Play Protect → gear → Scan apps with Play Protect. If it flags Promise Keeper, choose Keep app."
             )
 
             SetupStep(
                 number = 1, title = "Allow notifications", done = status.notifications, required = true,
-                why = "Reminder suggestions and the reminders themselves arrive as notifications."
+                why = ""
             ) {
                 Button(onClick = {
                     // After one refusal Android stops showing the prompt, so send the user to settings instead.
@@ -108,21 +107,19 @@ fun SetupGuide(status: SetupStatus, onFinish: () -> Unit, back: (() -> Unit)? = 
 
             SetupStep(
                 number = 2, title = "Turn on Promise Keeper in Accessibility", done = status.accessibility, required = true,
-                why = "This lets the app notice the messages you send in WhatsApp. It reads only the messages you type and send, plus the chat name. It reads only WhatsApp and WhatsApp Business. It also notices when a payment app opens, to switch itself off, but never reads anything in it."
+                why = "It reads only the messages you type and send in WhatsApp, and the chat name. It also notices when a payment app opens, to switch itself off, but reads nothing in it."
             ) {
                 // Shown first: on most phones the switch is greyed out for downloaded apps, so the fix is needed up front.
                 HelpBox(
                     "Promise Keeper greyed out or \"Restricted setting\"?",
-                    "This is normal: Android locks Accessibility for apps installed from a downloaded file. Unlock it once:\n" +
-                        "1. Tap Open Accessibility settings below. In Installed apps, tap the greyed-out Promise Keeper, then tap OK on the popup. " +
-                        "(This first try is needed, or the option in step 3 doesn't appear.)\n" +
+                    "Android does this to downloaded apps. Unlock it once:\n" +
+                        "1. In Accessibility settings, tap the greyed-out Promise Keeper, then OK. (Step 3 needs this first.)\n" +
                         "2. Come back here and tap Open app info.\n" +
                         "3. Tap ⋮ (top-right corner) → Allow restricted settings, and confirm with your PIN or fingerprint.\n" +
                         "4. Open Accessibility settings again and turn Promise Keeper on.\n\n" +
-                        "Can't find these options? Every phone puts them in a slightly different place. Use the search bar at the " +
-                        "top of your phone's Settings app and type \"restricted settings\". Or search online for " +
+                        "Can't find it? Search your phone's Settings for \"restricted settings\", or search online for " +
                         // The brand comes from the phone itself, e.g. "Samsung", "Xiaomi".
-                        "\"allow restricted settings ${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }}\": the steps are the same for any app downloaded as a file."
+                        "\"allow restricted settings ${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }}\"."
                 )
                 OutlinedButton(onClick = { context.startActivity(appInfoIntent(context)) }) { Text("Open app info") }
                 Instructions(
@@ -133,17 +130,15 @@ fun SetupGuide(status: SetupStatus, onFinish: () -> Unit, back: (() -> Unit)? = 
                         "google" -> "Under Downloaded apps, find the list of apps."
                         else -> "Look for Installed apps, Downloaded apps or Installed services."
                     },
-                    "Tap Promise Keeper, turn the switch on, then tap Allow.",
-                    "Come back to this app. Step 2 shows ✓ Done."
+                    "Tap Promise Keeper, turn the switch on, then tap Allow."
                 )
                 Button(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) { Text("Open Accessibility settings") }
             }
 
             SetupStep(
                 number = 3, title = "Allow alarms & reminders", done = status.exactAlarms, required = false,
-                why = "Lets reminders ring at exactly the time you chose instead of several minutes late."
+                why = "Without it, reminders can ring several minutes late."
             ) {
-                Instructions("Tap the button, then turn on Allow setting alarms and reminders.")
                 Button(onClick = {
                     context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
                 }) { Text("Open alarm settings") }
@@ -151,38 +146,27 @@ fun SetupGuide(status: SetupStatus, onFinish: () -> Unit, back: (() -> Unit)? = 
 
             SetupStep(
                 number = 4, title = "Let it run in the background", done = status.battery, required = false,
-                why = "Many phones stop background apps to save battery, especially Xiaomi, Oppo, Vivo, Realme and Huawei. If that happens, promises are missed and reminders don't ring."
+                why = "Without it, your phone may stop the app, and reminders won't ring."
             ) {
                 HelpBox("Still stopped in the background? Extra step for your phone (${Build.MANUFACTURER})", brandBatteryTip())
                 OutlinedButton(onClick = { context.startActivity(appInfoIntent(context)) }) { Text("Open app info") }
-                Instructions("Tap Remove battery limits, then choose Allow.")
                 Button(onClick = {
                     context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")))
                 }) { Text("Remove battery limits") }
             }
 
-            SetupStep(number = 5, title = "Try it", done = null, required = false, why = "Check that everything works.") {
+            SetupStep(number = 5, title = "Try it", done = null, required = false, why = "") {
                 HelpBox(
                     "No suggestion?",
-                    "Only messages you send are checked, not ones you receive. Very short or unusual messages are the most likely to be missed. " +
-                        "Check that step 2 shows ✓ Done, and on Xiaomi, Oppo, Vivo, Realme or Huawei phones, do the extra battery step in step 4."
+                    "Check steps 2 and 4. Right after a restart, the first one can take about 15 seconds."
                 )
                 Instructions(
-                    "Open WhatsApp and send a promise to any chat, for example to yourself: kal bhej dunga",
-                    "Within a few seconds, a \"Remind you…?\" notification appears.",
-                    "Tap Set to keep the reminder, Edit time to change when it rings, or Skip if it wasn't a promise or you don't need a reminder.",
-                    "Right after the phone restarts, the first suggestion can take about 15 seconds while the app gets ready."
-                )
-                HelpBox(
-                    "Suggestion wasn't a promise?",
-                    "Tap Skip → Not a promise on the notification or the reminder card. It moves to the False alarms tab, where you can move it back, delete it, or Export all false alarms to help improve detection. " +
-                        "If it was a promise you just don't need reminding about, choose No reminder needed instead."
+                    "Send yourself a promise on WhatsApp: kal bhej dunga",
+                    "Tap Set on the notification that appears."
                 )
                 HelpBox(
                     "Tip: set a reminder on purpose",
-                    "Start any message with the word reminder and you always get one, for example:\n" +
-                        "Reminder: pay rent on 1/11\nreminder call mom at 5\n" +
-                        "Send it to yourself (WhatsApp → Message yourself) to keep it private."
+                    "Start a message with the word reminder: \"Reminder: pay rent on 1/11\"."
                 )
             }
 
@@ -205,7 +189,7 @@ private fun SetupStep(number: Int, title: String, done: Boolean?, required: Bool
                 null -> {}
             }
         }
-        Text(why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (done != true && why.isNotEmpty()) Text(why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (done != true) content()
     }
 }

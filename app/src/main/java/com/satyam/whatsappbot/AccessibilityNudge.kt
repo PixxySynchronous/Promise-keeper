@@ -89,8 +89,8 @@ object AccessibilityNudge {
             context, 2, accessibilitySettings(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val text = if (forPayment) "It switched itself off so your payment app works. When you've paid, tap Turn on. Until then it can't notice your promises in WhatsApp. Your reminders still ring."
-            else "It can't notice your promises in WhatsApp until you turn it back on in Accessibility. Your reminders still ring."
+        val text = if (forPayment) "It switched off so your payment app works. Tap Turn on when you've paid."
+            else "It can't notice your promises until you turn it back on."
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_pk)
             .setColor(0xFFD61C74.toInt())

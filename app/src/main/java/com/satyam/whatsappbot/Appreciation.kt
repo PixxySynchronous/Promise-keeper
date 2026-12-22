@@ -79,7 +79,6 @@ object Appreciation {
             Step.ASK -> AlertDialog(
                 onDismissRequest = later,
                 title = { Text("Enjoying Promise Keeper?") },
-                text = { Text("Promise Keeper is free and open source. Your answer helps decide what to improve next.") },
                 confirmButton = { TextButton(onClick = { step = Step.LIKED }) { Text("Yes!") } },
                 dismissButton = { TextButton(onClick = { step = Step.DISLIKED }) { Text("Not really") } }
             )
@@ -87,10 +86,7 @@ object Appreciation {
                 onDismissRequest = later,
                 title = { Text("Give it a star?") },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Promise Keeper isn't on the Play Store, so there's no rating. A star on GitHub is the same thing: it shows others the app is worth trying, and helps more people find it.")
-                        Text("Open the page and tap Star at the top. It takes a few seconds with a free GitHub account.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    Text("It works like a rating: on the GitHub page, tap Star at the top.")
                 },
                 confirmButton = {
                     Column(horizontalAlignment = Alignment.End) {
@@ -103,7 +99,6 @@ object Appreciation {
             Step.NO_ACCOUNT -> AlertDialog(
                 onDismissRequest = later,
                 title = { Text("Share it with a friend") },
-                text = { Text("No account needed: send the download link to someone who keeps forgetting their promises. That's the best thank-you.") },
                 confirmButton = {
                     Column(horizontalAlignment = Alignment.End) {
                         TextButton(onClick = { shareWithFriend(context); done() }) { Text("Share with a friend") }

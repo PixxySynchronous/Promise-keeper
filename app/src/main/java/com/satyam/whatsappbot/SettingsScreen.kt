@@ -71,7 +71,7 @@ fun SettingsScreen(status: SetupStatus, refreshStatus: () -> Unit, openSetup: ()
                 // Android lets the app switch its service off, but only the user can switch it back on.
                 SettingRow(
                     if (status.accessibility) "Promise Keeper is on" else "Promise Keeper is off",
-                    if (status.accessibility) "Watching WhatsApp for promises" else "Promises aren't noticed. Switch it on in Accessibility."
+                    if (status.accessibility) "" else "Promises aren't noticed"
                 ) {
                     Switch(checked = status.accessibility, onCheckedChange = { on -> if (on) openSetup() else turnOff(context, refreshStatus) })
                 }
@@ -79,28 +79,24 @@ fun SettingsScreen(status: SetupStatus, refreshStatus: () -> Unit, openSetup: ()
             PinkyCard {
                 Text("Remind me with", style = MaterialTheme.typography.titleSmall)
                 Choices(listOf(false to "Notification", true to "Alarm"), alarm, { alarm = it; ReminderSettings.setAlarmByDefault(context, it) })
-                Hint(
-                    if (alarm) "Alarms ring even on a locked phone, until you stop or snooze them (up to 10 minutes)."
-                    else "For new reminders. You can change any single one by tapping it."
-                )
                 if (alarm && !status.fullScreenAlarms) {
-                    Hint("Your phone asks separately before alarms can fill a locked screen. Without it they still ring, as a pop-up.")
+                    Hint("Without this, alarms ring as a pop-up on a locked phone.")
                     SoftButton("Allow full-screen alarms", {
                         context.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")))
                     })
                 }
-                SettingRow("Usual reminder time", "When you name a day but no time, like \"kal bhej dunga\"") {
+                SettingRow("Usual reminder time") {
                     SoftButton(time.format(DateTimeFormatter.ofPattern(if (time.minute == 0) "h a" else "h:mm a", Locale.getDefault())), { pickingTime = true })
                 }
-                SettingRow("Snooze for", "The Snooze button on reminders and alarms") {
+                SettingRow("Snooze for") {
                     SoftButton(Snooze.label(snooze), { pickingSnooze = true })
                 }
-                SettingRow("New day starts at", if (newDay == 0) "\"Tomorrow\" always means the next date" else "Up to then, \"tomorrow\" means the day that just started") {
+                SettingRow("New day starts at") {
                     SoftButton(newDayLabel(newDay), { pickingNewDay = true })
                 }
             }
             PinkyCard {
-                SettingRow("Switch off for payment apps", "Turns itself off when you open a UPI or bank app, as some won't work next to it. You're reminded to turn it back on, then once a day until you do.") {
+                SettingRow("Switch off for payment apps", "Some won't work while Promise Keeper is on") {
                     Switch(checked = payments, onCheckedChange = { payments = it; PaymentApps.setOn(context, it) })
                 }
                 if (payments) {
@@ -108,21 +104,21 @@ fun SettingsScreen(status: SetupStatus, refreshStatus: () -> Unit, openSetup: ()
                     SettingRow(
                         "Payment apps",
                         when {
-                            names == null -> "Finding them…"
-                            names.isEmpty() -> "None found. Tap to add your bank app."
-                            else -> names.joinToString(", ") + ". Bank app missing? Tap to add it."
+                            names == null -> ""
+                            names.isEmpty() -> "None found"
+                            else -> names.joinToString(", ")
                         },
                         { pickingPaymentApps = true }
                     ) { Forward() }
                 }
-                SettingRow("New version reminders", "About once a month") {
+                SettingRow("New version reminders") {
                     Switch(checked = updates, onCheckedChange = { updates = it; UpdateReminder.setOn(context, it) })
                 }
             }
             PinkyCard {
-                SettingRow("Permissions and setup", if (status.allDone) "All allowed" else "Something needs fixing", openSetup) { Forward() }
-                SettingRow("What it can do", "All features, new versions and sharing", openFeatures) { Forward() }
-                SettingRow("Check the privacy yourself", "The app has no internet access", { verifying = true }) { Forward() }
+                SettingRow("Permissions and setup", if (status.allDone) "" else "Something needs fixing", openSetup) { Forward() }
+                SettingRow("What it can do", onClick = openFeatures) { Forward() }
+                SettingRow("Check the privacy yourself", onClick = { verifying = true }) { Forward() }
             }
         }
     }
@@ -138,10 +134,7 @@ fun SettingsScreen(status: SetupStatus, refreshStatus: () -> Unit, openSetup: ()
         onDismissRequest = { pickingSnooze = false },
         title = { Text("Snooze for") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Snooze on a reminder also offers 1 hour and tomorrow. The alarm screen can pick a time too.", style = MaterialTheme.typography.bodyMedium)
-                SnoozeLengthDial(snooze) { snooze = it }
-            }
+            SnoozeLengthDial(snooze) { snooze = it }
         },
         confirmButton = { TextButton(onClick = { ReminderSettings.setSnoozeMinutes(context, snooze); pickingSnooze = false }) { Text("Save") } },
         dismissButton = { TextButton(onClick = { snooze = ReminderSettings.snoozeMinutes(context); pickingSnooze = false }) { Text("Cancel") } }
@@ -152,7 +145,7 @@ fun SettingsScreen(status: SetupStatus, refreshStatus: () -> Unit, openSetup: ()
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Up late? Before this time, \"tomorrow\" and \"kal\" mean the day that just started. At 3 AM, \"tomorrow 5 pm\" is 5 PM today.",
+                    "Up late? Before this time, \"tomorrow\" means the day that just started.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 ReminderSettings.NEW_DAY_HOURS.chunked(3).forEach { row ->
@@ -189,18 +182,16 @@ private fun SnoozeLengthDial(minutes: Int, change: (Int) -> Unit) {
         )
         Choices(Snooze.Unit.entries.map { it to it.plural.replaceFirstChar(Char::uppercase) }, current, { update(typed, it) })
         val n = typed.toIntOrNull()
-        Text(
-            when {
-                n == null || n < 1 -> "Type a number."
-                n > current.max -> "At most ${current.max} ${current.plural}."
-                else -> "Snooze waits ${Snooze.label(n * current.minutes)}."
-            },
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        val problem = when {
+            n == null || n < 1 -> "Type a number."
+            n > current.max -> "At most ${current.max} ${current.plural}."
+            else -> null
+        }
+        if (problem != null) Hint(problem)
     }
 }
 
-private fun newDayLabel(hour: Int) = if (hour == 0) "Midnight" else "$hour AM"
+private fun newDayLabel(hour: Int) = if (hour == 0) "12 AM" else "$hour AM"
 
 private fun turnOff(context: Context, refreshStatus: () -> Unit) {
     if (WhatsappAccessibilityService.turnOff()) {
@@ -236,12 +227,12 @@ fun VerifyPrivacyDialog(dismiss: () -> Unit) {
                 )
                 Text("1. It has never used any data", style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "Tap Open app info, then Mobile data (or Data usage, depending on your phone). It shows 0 B used, on mobile data and Wi-Fi.",
+                    "Open app info → Mobile data (or Data usage) shows 0 B.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text("2. Read the code", style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "All of Promise Keeper's code is public. Its list of permissions (AndroidManifest.xml) has no INTERNET line. Anyone can check, or build the app from the code.",
+                    "The public list of permissions has no INTERNET line.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 SelectionContainer {

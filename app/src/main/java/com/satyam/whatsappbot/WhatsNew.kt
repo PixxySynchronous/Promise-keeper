@@ -34,7 +34,7 @@ object WhatsNew {
         Release(
             14, "2.0.0", listOf(
                 "A new look, a new icon and an opening animation: two hands make a pinky promise. Tap the animation to skip it.",
-                "Simpler screens: tap an active reminder to see its details, change it or delete it. Settings are on one page, and the feature list and privacy check moved there.",
+                "Simpler screens: tap an active reminder to see its details, change it or delete it. There's less to read, settings are on one page, and the feature list and privacy check moved there.",
                 "Reminders at a place: save Gym, Home or Office with the pin button at the top, then write \"I'll do it once I reach gym\" or \"ghar pahunch ke karunga\". You're reminded when you get there.",
                 "Leaving works too: \"I'll call when I leave office\" or \"ghar se nikal ke karunga\" reminds you as you leave. \"When I leave\" on its own means wherever you are when you say it.",
                 "New reminder and Edit can use a place instead of a time too, for arriving or leaving.",

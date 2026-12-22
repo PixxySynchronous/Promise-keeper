@@ -44,7 +44,7 @@ fun PaymentAppsDialog(dismiss: () -> Unit, changed: (List<String>) -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Promise Keeper switches itself off when you open a ticked app. Tick a bank or UPI app it missed.",
+                    "Promise Keeper switches itself off when you open a ticked app.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search apps") }, singleLine = true)
