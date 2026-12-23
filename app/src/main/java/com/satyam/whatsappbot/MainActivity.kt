@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private var places by mutableStateOf<List<PlaceEntity>>(emptyList())
     private var locationStatus by mutableStateOf(LocationStatus(allowed = true, allTheTime = true, switchedOn = true))
     private var whatsNew by mutableStateOf<List<WhatsNew.Release>>(emptyList())
+    private var whatsNewTour by mutableStateOf(false)
     private var askAppreciation by mutableStateOf(false)
     private var appreciationChecked = false
     private var opening by mutableStateOf(true)
@@ -66,6 +67,7 @@ class MainActivity : ComponentActivity() {
         setupStatus = readSetupStatus(this)
         showSetup = !setupPrefs.getBoolean(KEY_SETUP_FINISHED, false)
         whatsNew = unseenReleases()
+        whatsNewTour = WhatsNewTour.covers(whatsNew)
         setContent {
             PromiseKeeperTheme {
                 Box {
@@ -142,7 +144,9 @@ class MainActivity : ComponentActivity() {
                     openPlaces = { showPlaces = true }
                 )
                 if (!opening) {
-                    if (whatsNew.isNotEmpty()) WhatsNewDialog(whatsNew) { whatsNew = emptyList() }
+                    // The tour comes first; See everything new swaps it for the full list.
+                    if (whatsNew.isNotEmpty() && whatsNewTour) WhatsNewTourScreen(seeAll = { whatsNewTour = false }, done = { whatsNewTour = false; whatsNew = emptyList() })
+                    else if (whatsNew.isNotEmpty()) WhatsNewDialog(whatsNew) { whatsNew = emptyList() }
                     else if (askAppreciation) Appreciation.Dialog { askAppreciation = false }
                 }
             }

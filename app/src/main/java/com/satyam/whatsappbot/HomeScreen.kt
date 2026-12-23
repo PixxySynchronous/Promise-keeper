@@ -26,7 +26,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +84,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 private enum class HomeTab(val label: String) { REVIEW("To review"), ACTIVE("Active"), FALSE_ALARMS("False alarms") }
@@ -126,9 +131,15 @@ fun HomeScreen(
     val falseAlarms = reminders.filter { it.status == ReminderEntity.STATUS_FALSE_ALARM }.sortedByDescending { it.createdAtEpochMillis }
     val missed = reminders.filter { it.status == ReminderEntity.STATUS_MISSED_PROMISE }.sortedByDescending { it.createdAtEpochMillis }
     // Opens on To review when there's something to review, until the user picks a tab themselves.
-    var tab by remember { mutableStateOf(HomeTab.ACTIVE) }
+    // The tabs are pages: swipe between them or tap their pills.
+    val pager = rememberPagerState(initialPage = HomeTab.ACTIVE.ordinal) { HomeTab.entries.size }
+    val scope = rememberCoroutineScope()
+    val tab = HomeTab.entries[pager.targetPage]
     var tabChosen by remember { mutableStateOf(false) }
-    LaunchedEffect(toReview.isNotEmpty()) { if (!tabChosen && toReview.isNotEmpty()) tab = HomeTab.REVIEW }
+    val showTab: (HomeTab) -> Unit = { scope.launch { pager.animateScrollToPage(it.ordinal) } }
+    val swiped by pager.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(swiped) { if (swiped) tabChosen = true }
+    LaunchedEffect(toReview.isNotEmpty()) { if (!tabChosen && toReview.isNotEmpty()) pager.scrollToPage(HomeTab.REVIEW.ordinal) }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -139,7 +150,7 @@ fun HomeScreen(
         Row(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp)) {
             HomeTab.entries.forEach { entry ->
                 val count = when (entry) { HomeTab.REVIEW -> toReview.size; HomeTab.ACTIVE -> active.size; HomeTab.FALSE_ALARMS -> falseAlarms.size + missed.size }
-                TabPill(if (count == 0) entry.label else "${entry.label} $count", tab == entry) { tab = entry; tabChosen = true }
+                TabPill(if (count == 0) entry.label else "${entry.label} $count", tab == entry) { showTab(entry); tabChosen = true }
             }
         }
         Column(modifier = Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -148,8 +159,8 @@ fun HomeScreen(
                 ActionBanner("A reminder is waiting for a place, but Promise Keeper can't check your location.", "Fix", openPlaces)
             }
         }
-        Box(Modifier.weight(1f)) {
-            when (tab) {
+        HorizontalPager(pager, Modifier.weight(1f), beyondViewportPageCount = 1, verticalAlignment = Alignment.Top) { page ->
+            when (HomeTab.entries[page]) {
                 HomeTab.REVIEW -> ReviewTab(toReview, places, confirm, editTime, { skipping = it }, { pendingDelete = it }) { deleteReminders(toReview) }
                 HomeTab.ACTIVE -> ActiveTab(active, places, { openId = it.id }) { deleteReminders(active) }
                 HomeTab.FALSE_ALARMS -> FalseAlarmsTab(falseAlarms, missed, restoreFalseAlarm, { pendingDelete = it }, deleteAllExamples, exportExamples, contributeExamples) { addingMissed = true }
@@ -165,7 +176,7 @@ fun HomeScreen(
         )
     }
     // The pasted promise goes to To review, so that's where the user is taken to see it.
-    if (addingMissed) MissedPromiseDialog({ message, contact -> addMissed(message, contact); tab = HomeTab.REVIEW; tabChosen = true }) { addingMissed = false }
+    if (addingMissed) MissedPromiseDialog({ message, contact -> addMissed(message, contact); showTab(HomeTab.REVIEW); tabChosen = true }) { addingMissed = false }
     pendingDelete?.let { reminder ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },

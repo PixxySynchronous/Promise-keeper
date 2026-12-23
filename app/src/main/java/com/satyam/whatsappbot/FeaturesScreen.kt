@@ -52,6 +52,7 @@ fun FeaturesScreen(back: () -> Unit) {
     val versionName = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     val versionCode = remember { context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt() }
     var showWhatsNew by remember { mutableStateOf(false) }
+    var showTour by remember { mutableStateOf(false) }
     val notes = WhatsNew.releases.filter { it.versionCode <= versionCode }.sortedByDescending { it.versionCode }
 
     Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
@@ -68,6 +69,7 @@ fun FeaturesScreen(back: () -> Unit) {
                 }
                 Button(onClick = { openReleasesPage(context) }) { Text("Open releases page") }
                 if (notes.isNotEmpty()) OutlinedButton(onClick = { showWhatsNew = true }) { Text("What's new in this version") }
+                if (WhatsNewTour.covers(notes)) OutlinedButton(onClick = { showTour = true }) { Text("Watch the 2.0 tour") }
                 Text("Get notified of new versions", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
                 Text(
                     "By email: on GitHub, tap Watch → Custom → Releases. Or use the feed:",
@@ -97,6 +99,7 @@ fun FeaturesScreen(back: () -> Unit) {
             }
         }
     }
+    if (showTour) WhatsNewTourScreen(seeAll = { showTour = false; showWhatsNew = true }, done = { showTour = false }, withOpening = true)
     if (showWhatsNew) WhatsNewDialog(notes) { showWhatsNew = false }
 }
 

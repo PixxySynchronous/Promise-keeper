@@ -146,4 +146,19 @@ class PlaceTest {
         assertNull(Coordinates.parse("my gym"))
         assertNull(Coordinates.parse("95.123, 20.456"))
     }
+
+    /** The 2.0 tour shows these messages, so they must really work. */
+    @Test
+    fun theTourMessagesWork() {
+        val detector = RuleBasedCommitmentDetector()
+        com.satyam.whatsappbot.WhatsNewTour.scenes.forEach { scene ->
+            val trigger = PlaceMatcher.trigger(scene.message, places, hasTime = false)
+            assertNotNull(scene.message, trigger)
+            trigger!!
+            val leaving = scene.move != com.satyam.whatsappbot.WhatsNewTour.Move.ARRIVE
+            assertEquals(scene.message, leaving, trigger.leaving)
+            assertEquals(scene.message, if (scene.place == "Here") PlaceMatcher.HERE else places.indexOf(scene.place), trigger.index)
+            assertNotNull(scene.message, detector.detect(scene.message, atPlace = true))
+        }
+    }
 }
