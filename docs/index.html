@@ -5,167 +5,149 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Promise Keeper</title>
 <meta name="description" content="Download Promise Keeper for Android: it notices when you promise something in WhatsApp and offers to remind you. Step-by-step install help.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#D61C74">
 <style>
+  /* The app's look (Look.kt): blush background, pink and ink, white rounded cards, Baloo 2. Always light, like the app. */
+  @font-face { font-family: "Baloo 2"; src: url("baloo2.ttf") format("truetype"); font-weight: 400 800; font-display: swap; }
   :root {
-    --bg: #f6f7f9;
-    --card: #ffffff;
-    --text: #15181d;
-    --muted: #5b6370;
-    --line: #e2e5ea;
-    --accent: #1f7a4d;
-    --accent-text: #ffffff;
-    --warn-bg: #fff6e0;
-    --warn-line: #f0cf7a;
-    --warn-text: #5c4300;
-    --phone-bg: #eef0f3;
-    --phone-card: #ffffff;
-    --danger: #b3261e;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #101215;
-      --card: #1a1d22;
-      --text: #eceef1;
-      --muted: #a2a9b4;
-      --line: #2c3139;
-      --accent: #3fbf7f;
-      --accent-text: #0b1a12;
-      --warn-bg: #2b2310;
-      --warn-line: #6b5520;
-      --warn-text: #f3dc9c;
-      --phone-bg: #23272d;
-      --phone-card: #2e333a;
-      --danger: #f2867e;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #101215;
-    --card: #1a1d22;
-    --text: #eceef1;
-    --muted: #a2a9b4;
-    --line: #2c3139;
-    --accent: #3fbf7f;
-    --accent-text: #0b1a12;
-    --warn-bg: #2b2310;
-    --warn-line: #6b5520;
-    --warn-text: #f3dc9c;
-    --phone-bg: #23272d;
-    --phone-card: #2e333a;
-    --danger: #f2867e;
+    --blush: #FFD3E4;
+    --pink: #D61C74;
+    --sunny: #FFD23F;
+    --ink: #3A0A22;
+    --plum: #7A3C5A;
+    --petal: #FFE6F0;
+    --rose: #FFB3D1;
+    --line: #F2B8CF;
+    --danger: #B3261E;
+    color-scheme: light;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    background: var(--blush);
+    color: var(--ink);
+    font: 500 17px/1.5 "Baloo 2", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   }
-  main { max-width: 640px; margin: 0 auto; padding: 28px 16px 48px; }
-  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
-  h2 { font-size: 22px; margin: 40px 0 12px; }
-  h3 { font-size: 18px; margin: 0 0 6px; }
+  header.hero {
+    background: var(--pink);
+    color: #fff;
+    border-radius: 0 0 36px 36px;
+    padding: 36px 20px 30px;
+    text-align: center;
+  }
+  .hero .icon { width: 96px; height: 96px; border-radius: 28px; display: block; margin: 0 auto 14px; box-shadow: 0 6px 18px rgba(58,10,34,.25); }
+  .hero h1 { font-size: 38px; font-weight: 800; line-height: 1.1; margin: 0 0 8px; }
+  .hero .lead { font-size: 19px; margin: 0 auto 10px; max-width: 460px; }
+  .hero .examples { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+  .hero .examples li { background: #DCF8C6; color: var(--ink); border-radius: 16px 16px 4px 16px; padding: 5px 12px; font-size: 16px; }
+  main { max-width: 640px; margin: 0 auto; padding: 22px 16px 48px; }
+  h2 { font-size: 26px; font-weight: 800; line-height: 1.2; margin: 40px 0 10px; }
+  h3 { font-size: 19px; font-weight: 700; line-height: 1.3; margin: 2px 0 6px; }
   p { margin: 0 0 12px; }
-  .lead { color: var(--muted); font-size: 18px; }
-  .examples { color: var(--text); font-style: italic; }
   .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 16px;
+    background: #fff;
+    border-radius: 26px;
     padding: 18px;
     margin: 0 0 14px;
   }
   .warn {
-    background: var(--warn-bg);
-    border: 1px solid var(--warn-line);
-    color: var(--warn-text);
-    border-radius: 14px;
-    padding: 14px 16px;
-    margin: 20px 0 16px;
+    background: var(--sunny);
+    color: var(--ink);
+    border-radius: 26px;
+    padding: 16px 18px;
+    margin: 0 0 16px;
   }
-  .warn strong { display: block; font-size: 18px; margin-bottom: 4px; }
+  .warn strong { display: block; font-size: 19px; font-weight: 800; margin-bottom: 2px; }
   .download {
     display: block;
     text-align: center;
-    background: var(--accent);
-    color: var(--accent-text);
+    background: var(--ink);
+    color: #fff;
     text-decoration: none;
-    font-weight: 700;
-    font-size: 20px;
-    padding: 18px 20px;
-    border-radius: 14px;
+    font-weight: 800;
+    font-size: 22px;
+    padding: 16px 20px;
+    border-radius: 32px;
+    box-shadow: 0 6px 16px rgba(58,10,34,.25);
   }
-  .download small { display: block; font-weight: 400; font-size: 14px; opacity: .85; margin-top: 2px; }
-  .meta { color: var(--muted); font-size: 14px; text-align: center; margin: 10px 0 0; }
+  .download:active { transform: translateY(1px); }
+  .download small { display: block; font-weight: 500; font-size: 15px; opacity: .85; margin-top: 0; }
+  .meta { color: var(--plum); font-size: 14px; text-align: center; margin: 12px 0 0; }
   .sha { font: 12px/1.4 ui-monospace, Menlo, monospace; word-break: break-all; user-select: all; }
   .step { display: flex; gap: 14px; }
   .num {
-    flex: 0 0 34px; height: 34px; border-radius: 50%;
-    background: var(--accent); color: var(--accent-text);
+    flex: 0 0 36px; height: 36px; border-radius: 50%;
+    background: var(--pink); color: #fff;
     display: flex; align-items: center; justify-content: center;
-    font-weight: 700;
+    font-weight: 800;
   }
   .step-body { flex: 1; min-width: 0; }
   .step-body p:last-child { margin-bottom: 0; }
-  .path { font-weight: 600; }
+  .path { font-weight: 700; }
   ol.sub { margin: 8px 0 12px; padding-left: 22px; }
   ol.sub li { margin-bottom: 6px; }
-  .tag { display: inline-block; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
   /* Drawings of the phone screens people will see. */
   .phone {
-    background: var(--phone-bg);
-    border-radius: 14px;
+    background: var(--petal);
+    border-radius: 18px;
     padding: 14px;
     margin: 10px 0 12px;
     font-size: 15px;
   }
   .phone .dialog {
-    background: var(--phone-card);
-    border-radius: 12px;
+    background: #fff;
+    border-radius: 16px;
     padding: 14px 16px;
-    box-shadow: 0 1px 3px rgba(0,0,0,.12);
+    box-shadow: 0 1px 3px rgba(58,10,34,.12);
   }
   .phone .dialog-title { font-weight: 700; margin-bottom: 4px; }
-  .phone .dialog-text { color: var(--muted); font-size: 14px; }
-  .phone .buttons { display: flex; justify-content: flex-end; gap: 18px; margin-top: 12px; font-weight: 600; color: var(--accent); }
+  .phone .dialog-text { color: var(--plum); font-size: 14px; }
+  .phone .buttons { display: flex; justify-content: flex-end; gap: 18px; margin-top: 12px; font-weight: 700; color: var(--pink); }
   .phone .row {
-    background: var(--phone-card);
-    border-radius: 12px;
+    background: #fff;
+    border-radius: 16px;
     padding: 12px 14px;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
   }
   .switch { flex: 0 0 auto; width: 40px; height: 22px; border-radius: 11px; background: var(--line); position: relative; }
-  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); }
-  .switch.on { background: var(--accent); }
-  .switch.on::after { left: 21px; background: var(--accent-text); }
-  .caption { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--plum); }
+  .switch.on { background: var(--pink); }
+  .switch.on::after { left: 21px; background: #fff; }
+  .caption { color: var(--plum); font-size: 13px; margin-top: 8px; }
   .hl { outline: 2px solid var(--danger); outline-offset: 3px; border-radius: 4px; }
-  details { border-top: 1px solid var(--line); padding: 12px 0; }
-  details:last-of-type { border-bottom: 1px solid var(--line); }
-  summary { cursor: pointer; font-weight: 600; }
-  details p { margin: 8px 0 0; color: var(--muted); }
-  a { color: var(--accent); }
+  .faq { background: #fff; border-radius: 26px; padding: 4px 18px; }
+  details { border-top: 1px solid var(--petal); padding: 12px 0; }
+  details:first-child { border-top: 0; }
+  summary { cursor: pointer; font-weight: 700; }
+  summary::marker { color: var(--pink); }
+  details p { margin: 6px 0 0; color: var(--plum); }
+  a { color: var(--pink); font-weight: 700; }
   .qr { display: none; }
   @media (min-width: 900px) {
     .qr { display: flex; gap: 16px; align-items: center; }
-    .qr-code { background: #fff; padding: 8px; border-radius: 8px; flex: 0 0 auto; }
+    .qr-code { background: #fff; padding: 8px; border-radius: 12px; flex: 0 0 auto; }
   }
-  footer { color: var(--muted); font-size: 14px; margin-top: 40px; }
+  footer { color: var(--plum); font-size: 14px; margin-top: 40px; text-align: center; }
 </style>
 </head>
 <body>
-<main>
+<header class="hero">
+  <img class="icon" src="icon.svg" alt="">
   <h1>Promise Keeper</h1>
   <p class="lead">Notices when you promise something in WhatsApp and offers to remind you.</p>
-  <p class="examples">"kal bhej dunga" · "I'll call you at 5" · "मैं कल भेज दूंगी"</p>
+  <ul class="examples"><li>kal bhej dunga</li><li>I'll call you at 5</li><li>मैं कल भेज दूंगी</li></ul>
+</header>
+<main>
   <p>Works in English, Hinglish and Hindi. Everything stays on your phone: the app has no internet access.</p>
 
   <div class="warn">
-    <strong>⚠️ Your phone may block the install.</strong>
+    <strong>Your phone may block the install.</strong>
     That's normal for apps that aren't from the Play Store. The app is safe. If it happens, the fix is just below.
   </div>
 
   <a class="download" href="https://github.com/PixxySynchronous/Promise-keeper/releases/download/V2.0.0/PromiseKeeper-2.0.0.apk">
-    ⬇ Download Promise Keeper
+    Download Promise Keeper
     <small>For Android 13 or newer · about 130 MB</small>
   </a>
   <p class="meta">Version 2.0.0 · SHA-256 to verify the file:<br><code class="sha">95dd3abe6a8a94cde9745cc6ffabaf5035fbc5d3687408444af3f2a8a49f6543</code></p>
@@ -195,7 +177,7 @@
       <ol class="sub">
         <li>Open the <span class="path">Play Store</span> app.</li>
         <li>Tap your <span class="path">profile picture</span> (top right), then <span class="path">Play Protect</span>.</li>
-        <li>Tap the <span class="path">⚙️ gear</span> (top right) and turn off <span class="path">Scan apps with Play Protect</span>.</li>
+        <li>Tap the <span class="path">gear</span> (top right) and turn off <span class="path">Scan apps with Play Protect</span>.</li>
       </ol>
       <div class="phone">
         <div class="row"><span>Scan apps with Play Protect</span><span class="switch hl"></span></div>
@@ -240,6 +222,7 @@
 
   <h2>Questions</h2>
 
+  <div class="faq">
   <details>
     <summary>Why does my phone say it's unsafe?</summary>
     <p>Google warns about any app downloaded outside the Play Store that uses Accessibility. Promise Keeper needs Accessibility to see the WhatsApp messages you send. The warning is about that permission, not about anything the app does.</p>
@@ -250,7 +233,7 @@
   </details>
   <details>
     <summary>My bank or UPI app won't open</summary>
-    <p>Some payment apps refuse to run while an Accessibility app from outside the Play Store is on. Before paying, open Promise Keeper → Settings → Turn off for now. Turn it back on afterwards from step 2 of the same screen.</p>
+    <p>Some payment apps refuse to run while an Accessibility app from outside the Play Store is on. Promise Keeper switches itself off when you open one, and a notification reminds you to turn it back on. If your bank app isn't recognised, tick it in Promise Keeper → Settings → Payment apps.</p>
   </details>
   <details>
     <summary>How do I update?</summary>
@@ -264,6 +247,7 @@
     <summary>Is the code public?</summary>
     <p>Yes, all of it is on <a href="https://github.com/PixxySynchronous/Promise-keeper">GitHub</a>, where you can also check each release's SHA-256.</p>
   </details>
+  </div>
 
   <footer>
     <p><a href="https://github.com/PixxySynchronous/Promise-keeper">Source code</a> · <a href="https://github.com/PixxySynchronous/Promise-keeper/releases">All versions</a></p>
