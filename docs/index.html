@@ -73,9 +73,17 @@
   }
   .download:active { transform: translateY(1px); }
   .download small { display: block; font-weight: 500; font-size: 15px; opacity: .85; margin-top: 0; }
-  .meta { color: var(--plum); font-size: 14px; text-align: center; margin: 12px 0 0; }
-  .count { text-align: center; font-weight: 700; color: var(--ink); margin: 6px 0 0; }
-  .count b { color: var(--pink); }
+  .meta { color: var(--plum); font-size: 14px; text-align: center; margin: 12px 0 18px; }
+  /* The download count: a big number in a white pill, counting up when it arrives. */
+  .count {
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    background: #fff; border-radius: 26px; padding: 12px 20px; margin: 14px 0 0;
+    box-shadow: 0 0 0 3px var(--sunny);
+  }
+  .count[hidden] { display: none; }
+  .count .n { font-size: 44px; font-weight: 800; line-height: 1; color: var(--pink); font-variant-numeric: tabular-nums; }
+  .count .label { font-size: 17px; font-weight: 700; line-height: 1.2; color: var(--ink); }
+  .count .label small { display: block; font-size: 14px; font-weight: 500; color: var(--plum); }
   .sha { font: 12px/1.4 ui-monospace, Menlo, monospace; word-break: break-all; user-select: all; }
   .step { display: flex; gap: 14px; }
   .num {
@@ -152,9 +160,8 @@
     Download Promise Keeper
     <small>For Android 13 or newer · about 130 MB</small>
   </a>
+  <div class="count" id="downloads" hidden></div>
   <p class="meta">Version 2.0.0 · SHA-256 to verify the file:<br><code class="sha">95dd3abe6a8a94cde9745cc6ffabaf5035fbc5d3687408444af3f2a8a49f6543</code></p>
-
-  <p class="count" id="downloads" hidden></p>
 
   <div class="card qr">
     <div class="qr-code" id="qr"></div>
@@ -266,8 +273,16 @@
     .then(releases => {
       const total = releases.flatMap(r => r.assets).reduce((sum, a) => sum + a.download_count, 0);
       const el = document.getElementById("downloads");
-      el.innerHTML = "Downloaded <b>" + total.toLocaleString("en-IN") + "</b> times";
+      el.innerHTML = '<span class="n">0</span><span class="label">downloads<small>and counting</small></span>';
       el.hidden = false;
+      // Count up over about a second.
+      const n = el.querySelector(".n"), start = performance.now();
+      const tick = now => {
+        const t = Math.min(1, (now - start) / 1000);
+        n.textContent = Math.round(total * (1 - Math.pow(1 - t, 3))).toLocaleString("en-IN");
+        if (t < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
     })
     .catch(() => {});
   if (window.QRCode && window.matchMedia("(min-width: 900px)").matches) {
