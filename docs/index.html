@@ -74,6 +74,8 @@
   .download:active { transform: translateY(1px); }
   .download small { display: block; font-weight: 500; font-size: 15px; opacity: .85; margin-top: 0; }
   .meta { color: var(--plum); font-size: 14px; text-align: center; margin: 12px 0 0; }
+  .count { text-align: center; font-weight: 700; color: var(--ink); margin: 6px 0 0; }
+  .count b { color: var(--pink); }
   .sha { font: 12px/1.4 ui-monospace, Menlo, monospace; word-break: break-all; user-select: all; }
   .step { display: flex; gap: 14px; }
   .num {
@@ -151,6 +153,8 @@
     <small>For Android 13 or newer · about 130 MB</small>
   </a>
   <p class="meta">Version 2.0.0 · SHA-256 to verify the file:<br><code class="sha">95dd3abe6a8a94cde9745cc6ffabaf5035fbc5d3687408444af3f2a8a49f6543</code></p>
+
+  <p class="count" id="downloads" hidden></p>
 
   <div class="card qr">
     <div class="qr-code" id="qr"></div>
@@ -256,6 +260,16 @@
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
+  // Downloads of every version, counted by GitHub. Hidden if GitHub can't be reached.
+  fetch("https://api.github.com/repos/PixxySynchronous/Promise-keeper/releases?per_page=100")
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(releases => {
+      const total = releases.flatMap(r => r.assets).reduce((sum, a) => sum + a.download_count, 0);
+      const el = document.getElementById("downloads");
+      el.innerHTML = "Downloaded <b>" + total.toLocaleString("en-IN") + "</b> times";
+      el.hidden = false;
+    })
+    .catch(() => {});
   if (window.QRCode && window.matchMedia("(min-width: 900px)").matches) {
     new QRCode(document.getElementById("qr"), { text: location.href, width: 120, height: 120 });
   }
