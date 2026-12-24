@@ -145,6 +145,6 @@ python -m venv .venv && .venv/bin/pip install -r tools/requirements.txt
 
 ## Credits
 
-The bundled sentence model appears to be a quantised [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) from Sentence Transformers, licensed Apache-2.0. *(Maintainer: confirm the source and keep its license notice.)* The app uses [ONNX Runtime](https://onnxruntime.ai) (MIT) and the [Baloo 2](https://github.com/EkType/Baloo2) font (SIL Open Font License 1.1).
+The bundled sentence model and tokenizer are the unmodified `onnx/model_qint8_arm64.onnx` and `tokenizer.json` from [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) by Sentence Transformers, licensed under the [Apache License 2.0](licenses/paraphrase-multilingual-MiniLM-L12-v2-LICENSE.txt). The app uses [ONNX Runtime](https://onnxruntime.ai) (MIT) and the [Baloo 2](https://github.com/EkType/Baloo2) font (SIL Open Font License 1.1).
 
 WhatsApp is a trademark of Meta. This project is not affiliated with or endorsed by WhatsApp or Meta.
